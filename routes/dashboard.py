@@ -3834,7 +3834,8 @@ def _migros_detail_context(order: Order, raw: dict) -> dict:
         "store": (raw.get("store") or {}).get("name") or "-",
         "source": "Migros Yemek",
         "delivery": provider_map.get(raw.get("deliveryProvider"), raw.get("deliveryProvider") or "-"),
-        "payment": payment.get("description") or payment.get("name") or order.payment_type or "-",
+        "payment": (migros.payment_label(raw) if (payment.get("description") or payment.get("name"))
+                    else order.payment_type or "-"),
         "address": address.get("detail") or "",
         "address_direction": address.get("direction") or "",
         "flags": flags,
