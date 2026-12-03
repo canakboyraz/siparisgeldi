@@ -98,6 +98,10 @@ def _ensure_schema():
             "ALTER TABLE table_order_lines ALTER COLUMN name TYPE VARCHAR(160)",
             "ALTER TABLE menu_settings ADD COLUMN IF NOT EXISTS calls_open BOOLEAN DEFAULT TRUE",
             "ALTER TABLE menu_settings ADD COLUMN IF NOT EXISTS hide_sold_out BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS variant_of INTEGER",
+            "CREATE INDEX IF NOT EXISTS ix_menu_items_variant_of ON menu_items (variant_of)",
+            "ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS size_label VARCHAR(30)",
+            "ALTER TABLE menu_items ADD COLUMN IF NOT EXISTS group_name VARCHAR(80)",
             "ALTER TABLE stock_counts ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP",
             "ALTER TABLE stock_counts ADD COLUMN IF NOT EXISTS edited_by VARCHAR(60)",
         ]

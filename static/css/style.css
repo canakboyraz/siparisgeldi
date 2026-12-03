@@ -1727,6 +1727,7 @@ body:has(.qm){background:#FAF8F5}
 .qm-text h3{font-size:1.02rem;font-weight:750;margin:0 0 4px;line-height:1.25}
 .qm-text p{color:#6A736E;font-size:.85rem;line-height:1.35;margin:0 0 8px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .qm-price{font-weight:800;font-size:1rem}
+.qm-from{font-weight:500;font-size:.8rem;color:#6B7280;margin-left:2px}
 .qm-out{display:inline-block;margin-left:6px;background:#F1EEE8;color:#6A736E;font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;vertical-align:1px}
 .qm-img{width:112px;height:112px;object-fit:cover;border-radius:16px;background:#F1EEE8}
 .qm-add{position:absolute;right:10px;bottom:10px}
