@@ -22,6 +22,8 @@
       <span><b>Masadan sipariş</b><small>Müşteri QR menüden sipariş verebilir. Kapalıysa menü sadece görüntülenir.</small></span></label>
     <label class="qf-toggle"><input type="checkbox" name="calls_open" value="1" {% if setting.calls_open is not false %}checked{% endif %}>
       <span><b>"Garson çağır" düğmesi</b><small>Menünün en üstünde görünür; basınca panelde sesli uyarı çıkar. Self servis çalışıyorsan kapat.</small></span></label>
+    <label class="qf-toggle"><input type="checkbox" name="hide_sold_out" value="1" {% if setting.hide_sold_out %}checked{% endif %}>
+      <span><b>Tükenenleri gizle</b><small>"Tükendi" işaretli ürünler müşterinin menüsünde hiç görünmez. Kapalıysa "Tükendi" yazısıyla görünür.</small></span></label>
     <button class="btn btn-primary btn-sm" type="submit">Kaydet</button>
   </form>
   <div class="card qi-import">

@@ -449,6 +449,38 @@ class MenuTest(unittest.TestCase):
         self.assertIn('id="qm-call"', page)
         self.assertIn('data-can-order="0"', page)
 
+    def test_hide_sold_out(self):
+        self._build_menu()
+        t = MenuTable.query.filter_by(name="Masa 1").one()
+        cake = MenuItem.query.filter_by(name="Cheesecake").one()
+        cake.is_available = False
+        db.session.commit()
+        anon = self.app.test_client()
+        # varsayılan: tükenen ürün "Tükendi" yazısıyla görünür (eski davranış)
+        page = anon.get(f"/m/{t.code}").get_data(as_text=True)
+        self.assertIn("Cheesecake", page)
+        self.assertIn("Tükendi", page)
+        # ayar açılınca tükenen ürün menüde hiç görünmez, diğerleri görünür
+        self._post("/panel/menu/ayarlar", {"title": "Pion", "welcome": "", "has_flags": "1", "ordering_open": "1",
+                                           "calls_open": "1", "hide_sold_out": "1"})
+        self.assertTrue(MenuSetting.query.filter_by(user_id=self.owner.id).one().hide_sold_out)
+        page = anon.get(f"/m/{t.code}").get_data(as_text=True)
+        self.assertNotIn("Cheesecake", page)
+        self.assertIn("Latte", page)
+        # tüm ürünleri tükenen kategori de gizlenir
+        MenuItem.query.filter_by(name="Latte").one().is_available = False
+        db.session.commit()
+        page = anon.get(f"/m/{t.code}").get_data(as_text=True)
+        self.assertNotIn("Sıcak kahveler", page)
+        # ürün tekrar satışa açılınca geri gelir
+        cake.is_available = True
+        db.session.commit()
+        self.assertIn("Cheesecake", anon.get(f"/m/{t.code}").get_data(as_text=True))
+        # ayar kapatılınca eski davranışa döner
+        self._post("/panel/menu/ayarlar", {"title": "Pion", "welcome": "", "has_flags": "1", "ordering_open": "1",
+                                           "calls_open": "1"})
+        self.assertIn("Latte", anon.get(f"/m/{t.code}").get_data(as_text=True))
+
     def test_staff_telegram(self):
         from models import StaffChat, User
         import worker

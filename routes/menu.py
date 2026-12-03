@@ -50,6 +50,9 @@ def public_menu(code):
     table, setting = _resolve(code)
     owner = _owner(setting)
     groups = menu.categories(owner, public=True)
+    if setting.hide_sold_out:
+        groups = [(c, [i for i in items if i.is_available]) for c, items in groups]
+        groups = [(c, items) for c, items in groups if items]
     data = [{"id": c.id, "name": c.name, "items": [
         {"id": i.id, "name": i.name, "desc": i.description or "", "price": float(i.price or 0),
          "priceText": menu.tl(i.price), "available": bool(i.is_available), "opts": menu.item_options(i),
@@ -522,6 +525,7 @@ def settings():
         if request.form.get("has_flags"):
             setting.ordering_open = request.form.get("ordering_open") == "1"
             setting.calls_open = request.form.get("calls_open") == "1"
+            setting.hide_sold_out = request.form.get("hide_sold_out") == "1"
         flash("Menü ayarları kaydedildi.", "success")
     db.session.commit()
     return redirect(request.form.get("next") if (request.form.get("next") or "").startswith("/panel/")
