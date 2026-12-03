@@ -636,6 +636,7 @@ class MenuSetting(db.Model):
     adisyo_send = db.Column(db.String(10), default="off")      # off | accept (Hazırlanıyor'a basınca açık hesaba yaz)
     adisyo_tables = db.Column(db.Text)                          # son çekilen Adisyo masa listesi (JSON)
     calls_open = db.Column(db.Boolean, default=True)            # masadan "Garson çağır / Hesabı iste"
+    hide_sold_out = db.Column(db.Boolean, default=False)        # tükenen ürünler müşteri menüsünde gizlensin
     staff_tg_token = db.Column(db.String(40), unique=True, index=True)  # personel Telegram bağlama linki
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 

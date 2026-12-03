@@ -97,6 +97,7 @@ def _ensure_schema():
             "CREATE UNIQUE INDEX IF NOT EXISTS ix_menu_settings_staff_tg_token ON menu_settings (staff_tg_token)",
             "ALTER TABLE table_order_lines ALTER COLUMN name TYPE VARCHAR(160)",
             "ALTER TABLE menu_settings ADD COLUMN IF NOT EXISTS calls_open BOOLEAN DEFAULT TRUE",
+            "ALTER TABLE menu_settings ADD COLUMN IF NOT EXISTS hide_sold_out BOOLEAN DEFAULT FALSE",
             "ALTER TABLE stock_counts ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP",
             "ALTER TABLE stock_counts ADD COLUMN IF NOT EXISTS edited_by VARCHAR(60)",
         ]
