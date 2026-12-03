@@ -216,6 +216,69 @@ def _penny(prices: dict, *keys) -> str:
     return ""
 
 
+# ── Ödeme tipleri ────────────────────────────────────────────────────────────
+# Kaynak: PaymentMethod/GetPaymentMethodsByStoreId (data.onlinePayments /
+# data.onDeliveryPayments). Webhook'ta payment.type.name olarak gelir.
+# Bilinmeyen bir tip gelirse eski davranışa (Migros'un açıklaması/adı) düşülür.
+PAYMENT_LABELS = {
+    # Online (sipariş anında ödenmiş)
+    "MONEY_YEMEK_MAIN": "Money Yemek",
+    "MONEY_PAY": "MoneyPay",
+    "ONLINE_CARD_PAYMENT": "Kredi/Banka Kartı",
+    "GARANTI_PAY": "Garanti Pay",
+    # Kapıda (teslimatta tahsil edilecek)
+    "CREDIT_CARD_ON_DELIVERY": "Kredi/Banka Kartı",
+    "CASH_ON_DELIVERY": "Nakit",
+    "MULTINET_ON_DELIVERY": "Multinet",
+    "MULTINET_QR_ON_DELIVERY": "Multinet Karekod",
+    "SODEXO_ON_DELIVERY": "Sodexo",
+    "METROPOL_ON_DELIVERY": "Metropol",
+    "PAYE_ON_DELIVERY": "Paye",
+    "TICKET_ON_DELIVERY": "Ticket",
+    "SETCARD_ON_DELIVERY": "Setcard",
+}
+ONLINE_PAYMENT_NAMES = {"MONEY_YEMEK_MAIN", "MONEY_PAY", "ONLINE_CARD_PAYMENT", "GARANTI_PAY"}
+
+
+def payment_is_online(p: dict):
+    """Ödeme online mı (True), kapıda mı (False), bilinmiyor mu (None).
+
+    Önce Migros'un gönderdiği payment.type.isOnlinePayment bayrağına bakar;
+    yoksa bilinen ödeme tipi adlarından çıkarır.
+    """
+    ptype = ((p or {}).get("payment") or {}).get("type") or {}
+    flag = ptype.get("isOnlinePayment")
+    if isinstance(flag, bool):
+        return flag
+    name = str(ptype.get("name") or "").strip().upper()
+    if name in ONLINE_PAYMENT_NAMES:
+        return True
+    if name.endswith("_ON_DELIVERY"):
+        return False
+    return None
+
+
+def payment_label(p: dict, emoji: bool = False) -> str:
+    """Kasiyer/kurye için okunur ödeme etiketi.
+
+    Örn. "Online – Money Yemek (ödendi)", "Kapıda – Multinet (tahsil edilecek)".
+    Tip tanınmıyorsa ve online/kapıda bilgisi de yoksa Migros'un açıklaması
+    ya da adı olduğu gibi döner (önceki davranış).
+    """
+    ptype = ((p or {}).get("payment") or {}).get("type") or {}
+    name = str(ptype.get("name") or "").strip()
+    raw = ptype.get("description") or name or "-"
+    online = payment_is_online(p)
+    if online is None:
+        return raw
+    method = PAYMENT_LABELS.get(name.upper()) or raw
+    if online:
+        prefix = "💳 Online" if emoji else "Online"
+        return f"{prefix} – {method} (ödendi)"
+    prefix = "🚪 Kapıda" if emoji else "Kapıda"
+    return f"{prefix} – {method} (tahsil edilecek)"
+
+
 def extract_order_fields(p: dict) -> dict:
     """Order Created payload'undan DB Order alanlarını çıkarır."""
     prices = p.get("prices") or {}
@@ -327,8 +390,7 @@ def format_order_created(p: dict) -> str:
     provider_map = {"RESTAURANT": "🏪 Restoran Kuryesi", "MIGROS": "🛵 Migros Kuryesi"}
     provider_label = provider_map.get(provider, provider or "-")
 
-    payment = ((p.get("payment") or {}).get("type") or {})
-    pay_label = payment.get("description") or payment.get("name", "-")
+    pay_label = payment_label(p)
 
     # Ürünler
     items_text = ""
