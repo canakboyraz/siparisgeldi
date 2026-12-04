@@ -8,7 +8,7 @@
     <p class="qo-note" id="qo-alert-note" hidden></p>
     <div class="order-alert-actions">
       <button class="btn btn-primary btn-lg" type="button" id="qo-alert-ok">Hazırlanıyor</button>
-      <a class="btn btn-ghost" href="{{ url_for('menu.orders') }}">Tüm masa siparişleri</a>
+      <a class="btn btn-ghost" href="{{ url_for('menu.orders') }}" id="qo-alert-all">Tüm masa siparişleri</a>
     </div>
     <p class="hint" id="qo-alert-more" style="margin:.6rem 0 0"></p>
   </div>
@@ -18,16 +18,33 @@
   var url = "{{ url_for('menu.new_orders_json') }}", base = "{{ url_for('menu.change_status', order_id=0, status='preparing') }}";
   var callBase = "{{ url_for('menu.call_done', call_id=0) }}", kicker = document.getElementById("qo-alert-kicker"), kickerHtml = kicker.innerHTML;
   var csrf = "{{ csrf_token() }}", box = document.getElementById("qo-alert"), current = null, busy = false, lastBeep = 0;
+  // Masa siparişi sesi platform siparişlerinden farklı: yavaş "ding-dong" kapı zili. Garson çağrısı: hızlı çift ton.
+  var SOUNDS = { order: { notes: [1319, 1047, 1319, 1047], type: "triangle", duration: 0.55, gap: 0.6, volume: 0.45 },
+                 call:  { notes: [1319, 988, 1319, 988, 1319, 988], type: "triangle", duration: 0.2, gap: 0.2, volume: 0.4 } };
+  var MAX_RINGS = 4, RING_EVERY = 12000;   // her bildirim en fazla 4 kez çalar, 12 sn arayla; sonra ekranda sessiz bekler
   function el(id) { return document.getElementById(id); }
+  function store(name, fn) {   // localStorage: sekme/sayfa değişse de aynı bildirim baştan çalmasın, kapatılan geri gelmesin
+    try { var d = JSON.parse(localStorage.getItem(name) || "{}"), now = Date.now();
+      Object.keys(d).forEach(function (k) { if (now - (d[k].at || d[k]) > 86400000) delete d[k]; });
+      var r = fn(d); localStorage.setItem(name, JSON.stringify(d)); return r; } catch (e) { return fn({}); }
+  }
+  function keyOf(x) { return (x.call ? "c" : "o") + x.id; }
+  function isDone(k) { return store("qoDone", function (d) { return !!d[k]; }); }
+  function markDone(k) { store("qoDone", function (d) { d[k] = Date.now(); }); }
+  function ring(k, isCall) {   // tekrar sınırı: bildirim başına MAX_RINGS kez
+    var go = store("qoRings", function (d) { var r = d[k] || { n: 0, last: 0, at: Date.now() }, now = Date.now();
+      if (r.n >= MAX_RINGS || now - r.last < RING_EVERY) return false; r.n += 1; r.last = now; d[k] = r; return true; });
+    if (go) beep(isCall);
+  }
   function beep(isCall) {
     var now = Date.now(); if (now - lastBeep < 2500) return; lastBeep = now;
-    var notes = isCall ? [1319, 988, 1319, 988, 1319, 988] : [784, 988, 1175, 784, 988, 1175];
-    if (window.sgAlertTones) { window.sgAlertTones(notes, { type: isCall ? "triangle" : "sine", volume: 0.4, duration: 0.2, gap: 0.2 }); }
+    var snd = isCall ? SOUNDS.call : SOUNDS.order, notes = snd.notes;
+    if (window.sgAlertTones) { window.sgAlertTones(notes, { type: snd.type, volume: snd.volume, duration: snd.duration, gap: snd.gap }); }
     else { try { var C = window.AudioContext || window.webkitAudioContext; if (C) { var ctx = window.__qoCtx || (window.__qoCtx = new C());
       if (ctx.state === "suspended") ctx.resume();
-      notes.forEach(function (f, i) { var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * .2; o.frequency.value = f;
-        g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.35, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .18);
-        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + .2); }); } } catch (e) {} }
+      notes.forEach(function (f, i) { var o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * snd.gap; o.type = snd.type; o.frequency.value = f;
+        g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(snd.volume, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + snd.duration - .02);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + snd.duration); }); } } catch (e) {} }
     if (navigator.vibrate) { try { navigator.vibrate([120, 60, 120]); } catch (e) {} }
     if (document.hidden) { var t0 = document.title; if (!/^🔔/.test(t0)) { document.title = "🔔 " + (isCall ? "Garson çağrısı" : "Masa siparişi") + " · " + t0;
       var restore = function () { if (!document.hidden) { document.title = t0.replace(/^🔔 [^·]*· /, ""); document.removeEventListener("visibilitychange", restore); } };
@@ -43,7 +60,7 @@
     el("qo-alert-ok").textContent = "Gidiyorum";
     el("qo-alert-more").textContent = rest > 0 ? "Sırada " + rest + " bildirim daha var." : "";
     box.hidden = false; box.classList.add("is-call");
-    beep(true);
+    ring(keyOf(current), true);
   }
   function show(o, rest) {
     current = o; kicker.innerHTML = kickerHtml; el("qo-alert-ok").textContent = "Hazırlanıyor"; box.classList.remove("is-call");
@@ -54,16 +71,19 @@
     el("qo-alert-note").hidden = !o.note; el("qo-alert-note").textContent = o.note ? "📝 " + o.note : "";
     el("qo-alert-more").textContent = rest > 0 ? "Sırada " + rest + " masa siparişi daha var." : "";
     if (box.hidden) { box.hidden = false; }
-    beep();
+    ring(keyOf(current), false);
   }
   function poll() {
     if (busy) return;   // sekme arka plandayken de kontrol et: ses ve başlık uyarısı çalsın
     fetch(url, { cache: "no-store", credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : { items: [] }; })
-      .then(function (d) { var items = d.items || [], calls = d.calls || [], rest = items.length + calls.length - 1;
+      .then(function (d) {
+        // Bu cihazda "Hazırlanıyor / Gidiyorum / Tüm masa siparişleri"ne basılmış bildirim bir daha çıkmaz
+        var items = (d.items || []).filter(function (o) { return !isDone("o" + o.id); }),
+            calls = (d.calls || []).filter(function (c) { return !isDone("c" + c.id); }), rest = items.length + calls.length - 1;
         if (calls.length) { var c = calls[0];
-          if (!current || !current.call || current.id !== c.id || box.hidden) showCall(c, rest); else beep(true); return; }
+          if (!current || !current.call || current.id !== c.id || box.hidden) showCall(c, rest); else ring("c" + c.id, true); return; }
         if (!items.length) { box.hidden = true; current = null; return; }
-        if (!current || current.call || current.id !== items[0].id || box.hidden) show(items[0], rest); else beep(); })
+        if (!current || current.call || current.id !== items[0].id || box.hidden) show(items[0], rest); else ring("o" + items[0].id, false); })
       .catch(function () {});
   }
   function toast(text, ok) {
@@ -71,14 +91,15 @@
     t.setAttribute("role", "status"); document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, ok ? 4000 : 9000);
   }
+  el("qo-alert-all").addEventListener("click", function () { if (current) markDone(keyOf(current)); });
   el("qo-alert-ok").addEventListener("click", function () {
-    if (!current) return; busy = true;
+    if (!current) return; busy = true; markDone(keyOf(current)); box.hidden = true;
     var target = current.call ? callBase.replace("/0/", "/" + current.id + "/") : base.replace("/0/", "/" + current.id + "/");
     fetch(target, { method: "POST", credentials: "same-origin",
       headers: { "X-CSRF-Token": csrf, "X-Requested-With": "fetch", "Accept": "application/json" } })
-      .then(function (r) { return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
       .then(function (d) { if (d && d.adisyo) toast(d.adisyo.ok ? "✓ " + d.adisyo.message : "Adisyo'ya yazılamadı: " + d.adisyo.message, d.adisyo.ok); })
-      .catch(function () {})
+      .catch(function () { toast("Sipariş durumu kaydedilemedi; Siparişler sayfasından tekrar dene.", false); })
       .finally(function () { busy = false; box.hidden = true; current = null; poll();
         if (/\/panel\/menu\/?$/.test(location.pathname)) location.reload(); });
   });
