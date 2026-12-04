@@ -26,18 +26,18 @@
     {% for cat, items in groups %}
     <section class="qm-cat" id="k{{ cat.id }}">
       <h2>{{ cat.name }}</h2>
-      {% for i in items %}
-      <article class="qm-item {{ 'is-out' if not i.is_available }} {{ 'no-img' if not i.image_id }}" data-id="{{ i.id }}" tabindex="0" aria-label="{{ i.name }}, {{ tl(i.price) }}">
+      {% for i in items %}{% set cd = card[i.id] %}
+      <article class="qm-item {{ 'is-out' if not cd.available }} {{ 'no-img' if not i.image_id }}" data-id="{{ i.id }}" tabindex="0" aria-label="{{ cd.name }}, {{ tl(cd.price) }}">
         <div class="qm-text">
-          <h3>{{ i.name }}</h3>
+          <h3>{{ cd.name }}</h3>
           {% if i.description %}<p>{{ i.description }}</p>{% endif %}
           {% if i.calories is not none or i.allergens %}<div class="qm-mini">{% if i.calories is not none %}<span>{{ i.calories }} kcal</span>{% endif %}{% if i.allergens %}<span title="Alerjen bilgisi için dokun">⚠︎ Alerjen</span>{% endif %}</div>{% endif %}
-          <div class="qm-price">{{ tl(i.price) }}{% if not i.is_available %} <span class="qm-out">Tükendi</span>{% endif %}</div>
+          <div class="qm-price">{{ tl(cd.price) }}{% if cd["from"] %}<small class="qm-from">'den başlayan</small>{% endif %}{% if not cd.available %} <span class="qm-out">Tükendi</span>{% endif %}</div>
         </div>
         {% if i.image_id %}<img class="qm-img" src="{{ url_for('menu_public.image', image_id=i.image_id) }}" alt="" loading="lazy" decoding="async">{% endif %}
-        {% if can_order and i.is_available %}
+        {% if can_order and cd.available %}
         <div class="qm-add" data-add="{{ i.id }}">
-          <button type="button" class="qm-plus" data-act="add" aria-label="{{ i.name }} sepete ekle">+</button>
+          <button type="button" class="qm-plus" data-act="add" aria-label="{{ cd.name }} sepete ekle">+</button>
           <div class="qm-qty" hidden><button type="button" data-act="dec" aria-label="Azalt">−</button><b>0</b><button type="button" data-act="inc" aria-label="Artır">+</button></div>
         </div>
         {% endif %}
@@ -63,6 +63,7 @@
     <div class="qm-d-body">
       <h2 id="qm-d-name"></h2><p id="qm-d-desc"></p>
       <div class="qm-nutri" id="qm-d-nutri" hidden></div>
+      <div class="qm-opts" id="qm-d-sizes" style="display:none"></div>
       <div class="qm-opts" id="qm-d-opts"></div>
       <div class="qm-d-row"><b id="qm-d-price"></b>
         {% if can_order %}<div class="qm-qty is-big"><button type="button" id="qm-d-dec" aria-label="Azalt">−</button><b id="qm-d-qty">1</b><button type="button" id="qm-d-inc" aria-label="Artır">+</button></div>{% endif %}
@@ -106,8 +107,9 @@
   function keyOf(id, opts) { return id + "|" + opts.map(function (p) { return p[0] + "." + p[1]; }).join(","); }
   function unit(e) { var it = items[e.id], p = it.price; (e.opts || []).forEach(function (q) { p += +(it.opts[q[0]].choices[q[1]].price || 0); }); return p; }
   function optNames(e) { var it = items[e.id]; return (e.opts || []).map(function (q) { return it.opts[q[0]].choices[q[1]].name; }).join(", "); }
-  function qtyOf(id) { var n = 0; Object.keys(cart).forEach(function (k) { if (cart[k].id == id) n += cart[k].qty; }); return n; }
-  function hasOpts(id) { return !!(items[id] && items[id].opts && items[id].opts.length); }
+  function qtyOf(id) { var n = 0; Object.keys(cart).forEach(function (k) { var it = items[cart[k].id];
+    if (cart[k].id == id || (it && it.parent && it.parent == id)) n += cart[k].qty; }); return n; }
+  function hasOpts(id) { var it = items[id]; return !!(it && ((it.opts && it.opts.length) || (it.sizes && it.sizes.length > 1))); }
   function tl(n) { var r = Math.round(n * 100) / 100, w = Math.floor(r), f = Math.round((r - w) * 100);
     var s = w.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); return (f ? s + "," + (f < 10 ? "0" + f : f) : s) + " TL"; }
   function save() { store(function (s) { s.setItem(key, JSON.stringify(cart)); }); }
@@ -197,14 +199,42 @@
       box.appendChild(w);
     }
   }
+  // Boy seçimi: her boy ayrı ürün; seçilen boy sepete o ürün olarak girer
+  function pickSize(id) {
+    var v = items[id]; detailId = id;
+    renderOpts(v);
+    document.getElementById("qm-d-price").textContent = tl(v.price);
+    document.getElementById("qm-d-out").hidden = v.available;
+    if (canOrder) { document.getElementById("qm-d-add").hidden = !v.available; updAdd(); }
+  }
+  function renderSizes(i) {
+    var box = document.getElementById("qm-d-sizes"); box.innerHTML = "";
+    var sizes = i.sizes || []; box.style.display = sizes.length < 2 ? "none" : ""; if (sizes.length < 2) return null;
+    var fs = document.createElement("fieldset"), lg = document.createElement("legend"); lg.textContent = "Boy seç"; fs.appendChild(lg);
+    var first = (sizes.filter(function (s) { return s.available; })[0] || sizes[0]).id;
+    sizes.forEach(function (s) {
+      var lab = document.createElement("label"), inp = document.createElement("input"), sp = document.createElement("span"), pr = document.createElement("small");
+      inp.type = "radio"; inp.name = "qsize"; inp.checked = s.id === first; inp.disabled = !s.available;
+      inp.addEventListener("click", function () { pickSize(s.id); });
+      sp.textContent = s.label + (s.available ? "" : " · tükendi");
+      var diff = s.price - sizes[0].price; pr.textContent = diff > 0 ? "+" + tl(diff) : tl(s.price);
+      lab.appendChild(inp); lab.appendChild(sp); lab.appendChild(pr); fs.appendChild(lab); });
+    box.appendChild(fs); return first;
+  }
   function openDetail(id) {
     var i = items[id]; detailId = id; detailQty = 1;
     var img = document.getElementById("qm-d-img"); img.hidden = !i.img; if (i.img) img.src = i.img;
-    document.getElementById("qm-d-name").textContent = i.name; document.getElementById("qm-d-desc").textContent = i.desc;
-    renderOpts(i); renderNutri(i);
-    document.getElementById("qm-d-price").textContent = tl(i.price);
-    document.getElementById("qm-d-out").hidden = i.available;
-    if (canOrder) { document.getElementById("qm-d-qty").textContent = 1; var add = document.getElementById("qm-d-add"); add.hidden = !i.available; updAdd(); }
+    document.getElementById("qm-d-name").textContent = i.base || i.name; document.getElementById("qm-d-desc").textContent = i.desc;
+    renderNutri(i);
+    if (canOrder) document.getElementById("qm-d-qty").textContent = 1;
+    var first = renderSizes(i);
+    if (first) { pickSize(first); }
+    else {
+      renderOpts(i);
+      document.getElementById("qm-d-price").textContent = tl(i.price);
+      document.getElementById("qm-d-out").hidden = i.available;
+      if (canOrder) { var add = document.getElementById("qm-d-add"); add.hidden = !i.available; updAdd(); }
+    }
     openSheet("qm-detail");
   }
   if (canOrder) {

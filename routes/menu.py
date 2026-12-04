@@ -50,17 +50,10 @@ def public_menu(code):
     table, setting = _resolve(code)
     owner = _owner(setting)
     groups = menu.categories(owner, public=True)
-    if setting.hide_sold_out:
-        groups = [(c, [i for i in items if i.is_available]) for c, items in groups]
-        groups = [(c, items) for c, items in groups if items]
-    data = [{"id": c.id, "name": c.name, "items": [
-        {"id": i.id, "name": i.name, "desc": i.description or "", "price": float(i.price or 0),
-         "priceText": menu.tl(i.price), "available": bool(i.is_available), "opts": menu.item_options(i),
-         "allergens": menu.item_allergens(i), "kcal": i.calories, "info": i.info or "",
-         "img": url_for("menu_public.image", image_id=i.image_id) if i.image_id else ""} for i in items]}
-        for c, items in groups]
+    image_url = lambda image_id: url_for("menu_public.image", image_id=image_id)   # noqa: E731
+    groups, data, card = menu.public_payload(groups, image_url, hide_sold_out=bool(setting.hide_sold_out))
     response = make_response(render_template(
-        "menu/public.html", setting=setting, owner=owner, table=table, groups=groups, data=data,
+        "menu/public.html", setting=setting, owner=owner, table=table, groups=groups, data=data, card=card,
         can_order=bool(table and setting.ordering_open), can_call=bool(table and setting.calls_open is not False),
         tl=menu.tl))
     if table and not request.cookies.get(DEVICE_COOKIE):
@@ -311,7 +304,13 @@ def items():
     setting = menu.get_setting(current_user, create=True)
     from models import Integration
     adisyo = Integration.query.filter_by(user_id=current_user.id, platform="adisyo", is_active=True).first()
-    return render_template("menu/items.html", setting=setting, groups=menu.categories(current_user), tl=menu.tl,
+    groups = menu.categories(current_user)
+    by_id = {i.id: i for _, items in groups for i in items}
+    kids = {}
+    for i in by_id.values():
+        if i.variant_of and i.variant_of in by_id:
+            kids.setdefault(i.variant_of, []).append(i)
+    return render_template("menu/items.html", setting=setting, groups=groups, tl=menu.tl, by_id=by_id, kids=kids,
                            has_adisyo=bool(adisyo and adisyo.adisyo_connection),
                            has_tgo=bool(_tgo_store_id()),
                            view_url=url_for("menu_public.public_menu", code=setting.token, _external=True))
@@ -482,11 +481,31 @@ def item_form(item_id=None):
 def delete_item(item_id):
     item = _item(item_id)
     cat_id, name = item.category_id, item.name
+    menu.split_sizes(item)          # boyları varsa ayrı ürün olarak kalsın
     menu.delete_image(item.image_id)
     db.session.delete(item)
     db.session.commit()
     flash(f"{name} silindi.", "success")
     return _back(f"k{cat_id}")
+
+
+@menu_bp.post("/boylari-birlestir")
+@login_required
+def merge_sizes():
+    n = menu.merge_sizes(current_user)
+    flash(f"{n} ürün boylarıyla birleştirildi. Menüde tek ürün olarak görünür, içinde boy seçilir."
+          if n else "Birleştirilecek boy bulunamadı (ör. \"Latte Küçük\" ve \"Latte Büyük\" aynı kategoride olmalı).",
+          "success" if n else "info")
+    return _back()
+
+
+@menu_bp.post("/urun/<int:item_id>/boylari-ayir")
+@login_required
+def split_sizes(item_id):
+    item = _item(item_id)
+    n = menu.split_sizes(item)
+    flash(f"{item.name}: {n} boy ayrıldı, menüde ayrı ürün olarak görünür.", "success")
+    return _back(f"k{item.category_id}")
 
 
 @menu_bp.post("/urun/<int:item_id>/tasi")
