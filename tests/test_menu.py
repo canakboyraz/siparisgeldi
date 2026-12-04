@@ -500,6 +500,31 @@ class MenuTest(unittest.TestCase):
         self._post("/panel/menu/ayarlar", {**form, "contact_phone": ""})
         self.assertNotIn("qm-contact", anon.get(f"/m/{setting.token}").get_data(as_text=True))
 
+    def test_merge_sizes(self):
+        cat = self._build_menu()
+        for name, price in (("Latte Büyük", "105"), ("Çay", "50"), ("Çay Büyük", "60")):
+            self._post("/panel/menu/urun/yeni", {"name": name, "price": price, "category_id": str(cat.id),
+                                                "is_active": "1", "is_available": "1"},
+                       page=f"/panel/menu/urun/yeni?kategori={cat.id}")
+        self._post("/panel/menu/boylari-birlestir", {})
+        latte = MenuItem.query.filter_by(name="Latte").one()
+        big = MenuItem.query.filter_by(name="Latte Büyük").one()
+        cay, cay_big = MenuItem.query.filter_by(name="Çay").one(), MenuItem.query.filter_by(name="Çay Büyük").one()
+        self.assertEqual(big.variant_of, latte.id)
+        self.assertEqual(cay_big.variant_of, cay.id)
+        t = MenuTable.query.filter_by(name="Masa 1").one()
+        page = self.guest.get(f"/m/{t.code}").get_data(as_text=True)
+        self.assertNotIn("<h3>Latte Büyük</h3>", page)       # ayrı kart yok
+        self.assertIn("'den başlayan", page)
+        # büyük boy sepete kendi ürünü olarak girer, fiyatı kendi fiyatı
+        order = menu.create_order(t, {"items": [{"id": big.id, "qty": 1}]}, "d-size")
+        self.assertEqual(order.lines[0].item_id, big.id)
+        self.assertEqual(Decimal(str(order.total)), Decimal("105"))
+        # ayır: tekrar ayrı ürün
+        self._post(f"/panel/menu/urun/{latte.id}/boylari-ayir", {})
+        self.assertIsNone(db.session.get(MenuItem, big.id).variant_of)
+        self.assertIn("Latte Büyük", self.guest.get(f"/m/{t.code}").get_data(as_text=True))
+
     def test_staff_telegram(self):
         from models import StaffChat, User
         import worker

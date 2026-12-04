@@ -240,10 +240,149 @@ def categories(user, public=False):
         items = cat.items.all()
         if public:
             items = [i for i in items if i.is_active]
+            # Başka bir ürünün boyu olanlar ayrı kart olarak görünmez; ürünün içinde "Boy" seçeneğidir
+            items = [i for i in items if not _variant_parent(i, items)]
             if not items:
                 continue
         out.append((cat, items))
     return out
+
+
+# ── Boylar: "Karamel Latte Küçük / Büyük" tek ürün, içinde boy seçimi ────────
+
+SIZE_SUFFIXES = {"küçük": "Küçük", "kucuk": "Küçük", "büyük": "Büyük", "buyuk": "Büyük", "orta": "Orta",
+                 "double": "Double", "duble": "Double", "tek": "Tek", "small": "Small", "medium": "Medium",
+                 "large": "Large"}
+# Boy eki olmayan ürünün etiketi, eşindeki eke göre
+PLAIN_LABEL = {"Büyük": "Normal", "Double": "Tek", "Duble": "Tek", "Large": "Normal"}
+
+
+def _variant_parent(item, siblings):
+    """Ürün, aynı kategorideki aktif bir ürünün boyuysa o ürünü döndürür; değilse None."""
+    if not item.variant_of or item.variant_of == item.id:
+        return None
+    for s in siblings:
+        if s.id == item.variant_of and s.is_active and not s.variant_of:
+            return s
+    return None
+
+
+def size_map(items):
+    """{ana ürün id: [ana ürün + boyları, fiyata göre]} — sadece gerçekten boyu olanlar."""
+    by_parent = {}
+    for i in items:
+        parent = _variant_parent(i, items)
+        if parent:
+            by_parent.setdefault(parent.id, [parent]).append(i)
+    for pid, rows in by_parent.items():
+        rows.sort(key=lambda r: (float(r.price or 0), r.id))
+    return by_parent
+
+
+def size_label(item, group):
+    if item.size_label:
+        return item.size_label
+    others = [g.size_label for g in group if g.id != item.id and g.size_label]
+    return PLAIN_LABEL.get(others[0], "Normal") if others else "Normal"
+
+
+def split_size(name: str):
+    """"Karamel Latte Büyük" -> ("Karamel Latte", "Büyük"); eki yoksa (ad, None)."""
+    words = (name or "").strip().split()
+    if len(words) >= 2:
+        last = words[-1].strip("()").casefold()
+        if last in SIZE_SUFFIXES:
+            return " ".join(words[:-1]), SIZE_SUFFIXES[last]
+    return (name or "").strip(), None
+
+
+def merge_sizes(user) -> int:
+    """Aynı kategoride "X Küçük / X Büyük", "X / X Double" gibi ürünleri tek üründe birleştirir.
+
+    Ürünler silinmez; boylar ana ürüne bağlanır (Adisyo eşleşmeleri ve fiyatları aynen kalır).
+    Zaten bağlı olanlara ve menüde gizli ürünlere dokunmaz. Dönüş: birleştirilen grup sayısı."""
+    merged = 0
+    for cat in MenuCategory.query.filter_by(user_id=user.id).all():
+        items = [i for i in cat.items.all() if i.is_active]
+        linked = {i.variant_of for i in items if i.variant_of}
+        groups = {}
+        for i in items:
+            if i.variant_of or i.id in linked:
+                continue
+            base, label = split_size(i.name)
+            groups.setdefault(base.casefold(), {"base": base, "rows": []})["rows"].append((i, label))
+        for g in groups.values():
+            rows = g["rows"]
+            labels = [lb for _, lb in rows]
+            if len(rows) < 2 or labels.count(None) > 1 or len(set(labels)) != len(labels):
+                continue
+            rows.sort(key=lambda r: (float(r[0].price or 0), r[0].id))
+            parent = rows[0][0]
+            parent.group_name = clean(g["base"], 80)
+            for item, label in rows:
+                item.size_label = label
+                if item.id != parent.id:
+                    item.variant_of = parent.id
+            merged += 1
+    db.session.commit()
+    return merged
+
+
+def public_payload(groups, image_url, hide_sold_out=False):
+    """Müşteri menüsü için (gruplar, JS verisi, kart bilgisi).
+
+    Boyu olan ürün kartta tek görünür (ad: group_name, fiyat: en ucuz boy); boylar JS verisinde gizli
+    satır olarak durur, sepete seçilen boyun kendi ürünü girer."""
+    sizes = {}
+    for c, _ in groups:
+        sizes.update(size_map([i for i in c.items.all() if i.is_active]))
+    card = {}   # kartta görünen: ad, fiyat (en düşük boy), tükendi mi
+    for c, items in groups:
+        for i in items:
+            rows = sizes.get(i.id) or [i]
+            avail = [r for r in rows if r.is_available]
+            card[i.id] = {"name": (i.group_name or i.name) if len(rows) > 1 else i.name,
+                          "price": min((r.price or 0 for r in (avail or rows)), default=i.price),
+                          "available": bool(avail), "from": len(rows) > 1}
+    if hide_sold_out:
+        groups = [(c, [i for i in items if card[i.id]["available"]]) for c, items in groups]
+        groups = [(c, items) for c, items in groups if items]
+
+    def row(i, name=None, hidden=False, parent=None):
+        return {"id": i.id, "name": name or i.name, "desc": i.description or "", "price": float(i.price or 0),
+                "priceText": tl(i.price), "available": bool(i.is_available), "opts": item_options(i),
+                "allergens": item_allergens(i), "kcal": i.calories, "info": i.info or "",
+                "img": image_url(i.image_id) if i.image_id else "", "hidden": hidden, "parent": parent}
+
+    data = []
+    for c, items in groups:
+        rows = []
+        for i in items:
+            group = sizes.get(i.id)
+            if not group:
+                rows.append(row(i))
+                continue
+            base = i.group_name or i.name
+            head = row(i, name=f"{base} · {size_label(i, group)}", parent=i.id)
+            head["base"] = base
+            head["sizes"] = [{"id": r.id, "label": size_label(r, group), "price": float(r.price or 0),
+                              "available": bool(r.is_available)} for r in group]
+            rows.append(head)
+            for r in group:
+                if r.id != i.id:
+                    rows.append(row(r, name=f"{base} · {size_label(r, group)}", hidden=True, parent=i.id))
+        data.append({"id": c.id, "name": c.name, "items": rows})
+    return groups, data, card
+
+
+def split_sizes(parent) -> int:
+    """Ana ürünün boy bağlantılarını kaldırır; ürünler yeniden ayrı kart olur."""
+    kids = MenuItem.query.filter_by(user_id=parent.user_id, variant_of=parent.id).all()
+    for k in kids:
+        k.variant_of = None
+    parent.group_name = None
+    db.session.commit()
+    return len(kids)
 
 
 def save_image(user, stream):

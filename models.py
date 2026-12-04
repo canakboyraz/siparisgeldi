@@ -701,6 +701,9 @@ class MenuItem(db.Model):
     allergens = db.Column(db.String(200))   # virgüllü anahtarlar: "gluten,sut"
     calories = db.Column(db.Integer)        # kcal (porsiyon)
     info = db.Column(db.String(200))        # ek bilgi: gramaj, vegan, içindekiler…
+    variant_of = db.Column(db.Integer, index=True)   # boy: bu ürün başka bir ürünün boyu (ör. Büyük)
+    size_label = db.Column(db.String(30))            # boy adı: Küçük / Büyük / Double
+    group_name = db.Column(db.String(80))            # boyları olan ürünün menüdeki adı (ör. Karamel Latte)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 

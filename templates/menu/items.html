@@ -54,6 +54,12 @@
   </div>
 </div>
 
+<form method="post" action="{{ url_for('menu.merge_sizes') }}" class="card st-row qi-sizes">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+  <div style="flex:1"><b>Boyları birleştir</b><p class="hint" style="margin:.2rem 0 0">"Latte Küçük" ve "Latte Büyük" gibi aynı kategorideki ürünleri menüde tek ürün yapar; müşteri içinde boyu seçer, aradaki fiyat farkı eklenir. Ürünler silinmez, fiyatları ve Adisyo eşleşmeleri aynen kalır.</p></div>
+  <button class="btn btn-primary btn-sm" type="submit">Boyları birleştir</button>
+</form>
+
 <form method="post" action="{{ url_for('menu.add_category') }}" class="card st-row qi-addcat">
   <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
   <input type="text" name="name" maxlength="60" placeholder="Yeni kategori (ör. Sıcak kahveler)" required aria-label="Yeni kategori adı">
@@ -90,7 +96,9 @@
         {% if i.image_id %}<img src="{{ url_for('menu_public.image', image_id=i.image_id) }}" alt="" loading="lazy">{% else %}<span>+ Foto</span>{% endif %}</a>
       <div class="qi-name"><a href="{{ url_for('menu.item_form', item_id=i.id) }}"><b>{{ i.name }}</b></a>
         {% if i.description %}<small>{{ i.description }}</small>{% endif %}
-        {% if i.adisyo_product_id %}<span class="badge gray">Adisyo</span>{% endif %}</div>
+        {% if i.adisyo_product_id %}<span class="badge gray">Adisyo</span>{% endif %}
+        {% if kids.get(i.id) %}<span class="badge green">Boylu: {{ i.group_name or i.name }} ({{ kids[i.id]|length + 1 }} boy)</span>
+        {% elif i.variant_of and by_id.get(i.variant_of) %}<span class="badge gray">↳ {{ by_id[i.variant_of].group_name or by_id[i.variant_of].name }} boyu · {{ i.size_label or 'Normal' }}</span>{% endif %}</div>
       <label class="qi-price"><span>Fiyat</span><input type="text" name="p{{ i.id }}" value="{{ '%.2f'|format(i.price)|replace('.', ',')|replace(',00', '') }}" inputmode="decimal" aria-label="{{ i.name }} fiyat"></label>
       <label class="st-active"><input type="checkbox" name="v{{ i.id }}" value="1" {{ 'checked' if i.is_active }}> <span>Menüde</span></label>
       <label class="st-active"><input type="checkbox" name="a{{ i.id }}" value="1" {{ 'checked' if i.is_available }}> <span>Var</span></label>
@@ -98,6 +106,7 @@
         <button class="btn btn-ghost btn-sm" type="submit" formaction="{{ url_for('menu.move_item', item_id=i.id) }}" name="yon" value="yukari" aria-label="{{ i.name }} yukarı" {{ 'disabled' if loop.first }}>↑</button>
         <button class="btn btn-ghost btn-sm" type="submit" formaction="{{ url_for('menu.move_item', item_id=i.id) }}" name="yon" value="asagi" aria-label="{{ i.name }} aşağı" {{ 'disabled' if loop.last }}>↓</button>
         <a class="btn btn-ghost btn-sm" href="{{ url_for('menu.item_form', item_id=i.id) }}">Düzenle</a>
+        {% if kids.get(i.id) %}<button class="btn btn-ghost btn-sm" type="submit" formaction="{{ url_for('menu.split_sizes', item_id=i.id) }}" title="Boyları ayrı ürün yap" onclick="return window.confirm('{{ i.group_name or i.name }} boyları ayrı ürün olarak gösterilsin mi?');">Boyları ayır</button>{% endif %}
         <button class="btn btn-ghost btn-sm" type="submit" formaction="{{ url_for('menu.delete_item', item_id=i.id) }}" aria-label="{{ i.name }} sil" onclick="return window.confirm('{{ i.name }} silinsin mi?');">{{ icon('x', 15) }}</button>
       </div>
     </div>
