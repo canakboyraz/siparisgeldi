@@ -24,6 +24,13 @@
       <span><b>"Garson çağır" düğmesi</b><small>Menünün en üstünde görünür; basınca panelde sesli uyarı çıkar. Self servis çalışıyorsan kapat.</small></span></label>
     <label class="qf-toggle"><input type="checkbox" name="hide_sold_out" value="1" {% if setting.hide_sold_out %}checked{% endif %}>
       <span><b>Tükenenleri gizle</b><small>"Tükendi" işaretli ürünler müşterinin menüsünde hiç görünmez. Kapalıysa "Tükendi" yazısıyla görünür.</small></span></label>
+    <div class="field" style="margin-top:.8rem"><label for="qi-phone">Telefon (isteğe bağlı)</label>
+      <input id="qi-phone" type="tel" name="contact_phone" maxlength="20" inputmode="tel" value="{{ phone_display(setting.contact_phone) }}" placeholder="ör. 0532 123 45 67">
+      <small class="hint">Menünün üstünde "Ara" ve "WhatsApp" düğmeleri çıkar. Broşür ya da kartvizite bastığın QR'dan gelenler seni arayabilir veya yazabilir. Boş bırakırsan görünmez.</small></div>
+    <label class="qf-toggle"><input type="checkbox" name="contact_call" value="1" {% if setting.contact_call is not false %}checked{% endif %}>
+      <span><b>"Ara" düğmesi</b><small>Dokununca telefon araması başlar.</small></span></label>
+    <label class="qf-toggle"><input type="checkbox" name="contact_wa" value="1" {% if setting.contact_wa is not false %}checked{% endif %}>
+      <span><b>"WhatsApp" düğmesi</b><small>Dokununca hazır bir mesajla WhatsApp sohbeti açılır (sadece cep numarasında).</small></span></label>
     <button class="btn btn-primary btn-sm" type="submit">Kaydet</button>
   </form>
   <div class="card qi-import">

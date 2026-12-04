@@ -98,6 +98,9 @@ def _ensure_schema():
             "ALTER TABLE table_order_lines ALTER COLUMN name TYPE VARCHAR(160)",
             "ALTER TABLE menu_settings ADD COLUMN IF NOT EXISTS calls_open BOOLEAN DEFAULT TRUE",
             "ALTER TABLE menu_settings ADD COLUMN IF NOT EXISTS hide_sold_out BOOLEAN DEFAULT FALSE",
+            "ALTER TABLE menu_settings ADD COLUMN IF NOT EXISTS contact_phone VARCHAR(20)",
+            "ALTER TABLE menu_settings ADD COLUMN IF NOT EXISTS contact_call BOOLEAN DEFAULT TRUE",
+            "ALTER TABLE menu_settings ADD COLUMN IF NOT EXISTS contact_wa BOOLEAN DEFAULT TRUE",
             "ALTER TABLE stock_counts ADD COLUMN IF NOT EXISTS edited_at TIMESTAMP",
             "ALTER TABLE stock_counts ADD COLUMN IF NOT EXISTS edited_by VARCHAR(60)",
         ]

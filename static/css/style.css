@@ -1914,6 +1914,11 @@ body:has(.qm){background:#FAF8F5}
 
 /* QR menü · Garson çağır */
 .qm-call{margin-top:16px;position:relative;z-index:1}
+.qm-contact{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:14px;position:relative;z-index:1}
+.qm-contact-btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;background:#fff;color:var(--qa);font-weight:800;font-size:.95rem;padding:10px 16px;text-decoration:none;min-height:44px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.qm-contact-btn.qm-wa{background:#25D366;color:#fff}
+.qm-contact-btn:active{transform:scale(.96)}
+.qm-contact-no{color:rgba(255,255,255,.9);font-weight:600;font-size:.9rem}
 .qm-call-btn{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:999px;background:#fff;color:var(--qa);font-weight:800;font-size:1rem;padding:12px 20px;box-shadow:0 6px 18px rgba(0,0,0,.18);cursor:pointer;transition:transform .12s}
 .qm-call-btn:active{transform:scale(.96)}
 .qm-call-btn:disabled{opacity:.7}

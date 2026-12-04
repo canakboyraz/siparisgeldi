@@ -62,7 +62,7 @@ def public_menu(code):
     response = make_response(render_template(
         "menu/public.html", setting=setting, owner=owner, table=table, groups=groups, data=data,
         can_order=bool(table and setting.ordering_open), can_call=bool(table and setting.calls_open is not False),
-        tl=menu.tl))
+        contact=menu.contact_links(setting), tl=menu.tl))
     if table and not request.cookies.get(DEVICE_COOKIE):
         response.set_cookie(DEVICE_COOKIE, secrets.token_hex(12), max_age=365 * 24 * 3600, httponly=True,
                             samesite="Lax", secure=bool(current_app.config.get("SESSION_COOKIE_SECURE")))
@@ -313,7 +313,7 @@ def items():
     adisyo = Integration.query.filter_by(user_id=current_user.id, platform="adisyo", is_active=True).first()
     return render_template("menu/items.html", setting=setting, groups=menu.categories(current_user), tl=menu.tl,
                            has_adisyo=bool(adisyo and adisyo.adisyo_connection),
-                           has_tgo=bool(_tgo_store_id()),
+                           has_tgo=bool(_tgo_store_id()), phone_display=menu.phone_display,
                            view_url=url_for("menu_public.public_menu", code=setting.token, _external=True))
 
 
@@ -526,6 +526,16 @@ def settings():
             setting.ordering_open = request.form.get("ordering_open") == "1"
             setting.calls_open = request.form.get("calls_open") == "1"
             setting.hide_sold_out = request.form.get("hide_sold_out") == "1"
+        if "contact_phone" in request.form:
+            raw = (request.form.get("contact_phone") or "").strip()
+            phone = menu.normalize_phone(raw)
+            if raw and not phone:
+                db.session.rollback()
+                flash("Telefon numarası geçersiz. Örnek: 0532 123 45 67", "danger")
+                return redirect(url_for("menu.items"))
+            setting.contact_phone = phone
+            setting.contact_call = request.form.get("contact_call") == "1"
+            setting.contact_wa = request.form.get("contact_wa") == "1"
         flash("Menü ayarları kaydedildi.", "success")
     db.session.commit()
     return redirect(request.form.get("next") if (request.form.get("next") or "").startswith("/panel/")
