@@ -14,7 +14,19 @@
     <h1>{{ setting.title or owner.name }}</h1>
     {% if setting.welcome %}<p>{{ setting.welcome }}</p>{% endif %}
     {% include "menu/_call.html" %}
+    {% if contact %}
+    <div class="qm-contact">
+      {% if contact.tel %}<a class="qm-contact-btn" href="{{ contact.tel }}" aria-label="{{ contact.display }} numarasını ara">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.8 19.8 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        <span>Ara</span></a>{% endif %}
+      {% if contact.wa %}<a class="qm-contact-btn qm-wa" href="{{ contact.wa }}" target="_blank" rel="noopener" aria-label="WhatsApp'tan yaz">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3c-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>
+        <span>WhatsApp</span></a>{% endif %}
+      <span class="qm-contact-no">{{ contact.display }}</span>
+    </div>
+    {% endif %}
     {% if table and not setting.ordering_open %}<p class="qm-banner">Şu an menüden sipariş alınmıyor. Siparişini kasaya söyleyebilirsin.</p>
+    {% elif not table and contact %}<p class="qm-banner">Sipariş ve bilgi için bizi arayabilir{{ " ya da WhatsApp'tan yazabilirsin" if contact.wa else "sin" }}.</p>
     {% elif not table %}<p class="qm-banner">Sipariş vermek için masandaki QR kodu okut.</p>{% endif %}
   </header>
 

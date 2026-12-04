@@ -481,6 +481,25 @@ class MenuTest(unittest.TestCase):
                                            "calls_open": "1"})
         self.assertIn("Latte", anon.get(f"/m/{t.code}").get_data(as_text=True))
 
+    def test_contact_phone(self):
+        self._build_menu()
+        setting = MenuSetting.query.filter_by(user_id=self.owner.id).one()
+        anon = self.app.test_client()
+        self.assertNotIn("qm-contact", anon.get(f"/m/{setting.token}").get_data(as_text=True))
+        form = {"title": "Pion", "welcome": "", "has_flags": "1", "ordering_open": "1", "calls_open": "1",
+                "contact_phone": "0532 123 45 67", "contact_call": "1", "contact_wa": "1"}
+        self._post("/panel/menu/ayarlar", form)
+        self.assertEqual(MenuSetting.query.filter_by(user_id=self.owner.id).one().contact_phone, "+905321234567")
+        page = anon.get(f"/m/{setting.token}").get_data(as_text=True)
+        self.assertIn('href="tel:+905321234567"', page)
+        self.assertIn("wa.me/905321234567", page)
+        # geçersiz numara kaydedilmez, eskisi kalır
+        self._post("/panel/menu/ayarlar", {**form, "contact_phone": "12"})
+        self.assertEqual(MenuSetting.query.filter_by(user_id=self.owner.id).one().contact_phone, "+905321234567")
+        # boş bırakınca düğmeler kalkar
+        self._post("/panel/menu/ayarlar", {**form, "contact_phone": ""})
+        self.assertNotIn("qm-contact", anon.get(f"/m/{setting.token}").get_data(as_text=True))
+
     def test_merge_sizes(self):
         cat = self._build_menu()
         for name, price in (("Latte Büyük", "105"), ("Çay", "50"), ("Çay Büyük", "60")):

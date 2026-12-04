@@ -63,6 +63,48 @@ def clean(text, limit):
     return " ".join((text or "").split())[:limit]
 
 
+# ── İletişim: menüde "Ara / WhatsApp" ───────────────────────────────────────
+
+def normalize_phone(raw):
+    """"0532 123 45 67" / "+90 532…" / "5321234567" / "0262 …" -> "+905321234567"; geçersizse None."""
+    digits = "".join(ch for ch in (raw or "") if ch.isdigit())
+    if digits.startswith("0090"):
+        digits = digits[2:]
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = "90" + digits[1:]
+    elif len(digits) == 10 and digits[0] in "2345789":
+        digits = "90" + digits
+    if len(digits) == 12 and digits.startswith("90") and digits[2] in "2345789":
+        return "+" + digits
+    return None
+
+
+def phone_display(phone):
+    """"+905321234567" -> "0532 123 45 67"."""
+    d = (phone or "").lstrip("+")
+    if len(d) == 12 and d.startswith("90"):
+        n = "0" + d[2:]
+        return f"{n[:4]} {n[4:7]} {n[7:9]} {n[9:]}"
+    return phone or ""
+
+
+def contact_links(setting):
+    """Menüde gösterilecek iletişim düğmeleri; telefon yoksa ya da ikisi de kapalıysa None."""
+    phone = getattr(setting, "contact_phone", None)
+    if not phone:
+        return None
+    from urllib.parse import quote
+    title = getattr(setting, "title", None) or ""
+    call = getattr(setting, "contact_call", True) is not False
+    wa = getattr(setting, "contact_wa", True) is not False and phone.startswith("+905")
+    if not (call or wa):
+        return None
+    msg = f"Merhaba{(' ' + title) if title else ''}, menünüzden yazıyorum."
+    return {"display": phone_display(phone),
+            "tel": f"tel:{phone}" if call else None,
+            "wa": f"https://wa.me/{phone.lstrip('+')}?text={quote(msg)}" if wa else None}
+
+
 # ── Ayar, masa ──────────────────────────────────────────────────────────────
 
 def _token(n=10, model=None, field="token"):

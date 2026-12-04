@@ -637,6 +637,9 @@ class MenuSetting(db.Model):
     adisyo_tables = db.Column(db.Text)                          # son çekilen Adisyo masa listesi (JSON)
     calls_open = db.Column(db.Boolean, default=True)            # masadan "Garson çağır / Hesabı iste"
     hide_sold_out = db.Column(db.Boolean, default=False)        # tükenen ürünler müşteri menüsünde gizlensin
+    contact_phone = db.Column(db.String(20))                    # menüde "Ara / WhatsApp" için telefon (+905xx…)
+    contact_call = db.Column(db.Boolean, default=True)          # "Ara" düğmesi
+    contact_wa = db.Column(db.Boolean, default=True)            # "WhatsApp" düğmesi
     staff_tg_token = db.Column(db.String(40), unique=True, index=True)  # personel Telegram bağlama linki
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
