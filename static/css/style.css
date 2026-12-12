@@ -692,10 +692,21 @@ footer{border-top:1px solid var(--line);padding:2rem 0;color:var(--muted);font-s
   .receipt-loyalty .rl-qr svg{width:100%;height:100%;display:block}
   .receipt-loyalty .rl-text{font-size:11px;line-height:1.35}
   .receipt-loyalty .rl-small{font-size:9px;margin-top:3px}
+  /* Fişte adres küçük, ürünler büyük: mutfak/paketleme ürünü ilk bakışta okusun */
+  .detail-block.is-address span{font-size:9px;font-weight:700}
+  .detail-block.is-address p{font-size:9.5px;font-weight:600;line-height:1.25}
+  .order-lines .order-lines-head{font-size:10px}
+  .order-lines .order-lines-head,.order-lines .order-line{grid-template-columns:minmax(0,1fr) 7mm 15mm;gap:1.5mm}
+  .order-line .line-product{word-break:normal;overflow-wrap:anywhere}
+  .order-line.is-product{font-size:14px;font-weight:800;padding:4px 0}
+  .order-line.is-product .line-product strong{font-weight:900}
+  .order-line.is-product .line-qty{font-size:15px;font-weight:900}
+  .order-line.is-option{font-size:12px;font-weight:700}
   .receipt-footer{display:block;text-align:center;white-space:pre-line;font-size:11px;font-weight:800;line-height:1.35;margin:8px 0 0;padding-top:6px;border-top:1px dashed #000;break-inside:avoid}
   .grid-2,.detail-grid{display:block;margin:0}
-  .card{border:0;border-radius:0;box-shadow:none;padding:0;margin:0 0 8px;background:#fff;break-inside:avoid;overflow:visible}
-  .card + .card{margin-top:0}
+  .main .card{border:0;border-radius:0;box-shadow:none;padding:0;margin:0 0 8px;background:#fff;break-inside:avoid;overflow:visible}
+  .main .card + .card{margin-top:0}
+  body,.main{background:#fff}
   .card-title{font-size:13px;font-weight:900;margin:0 0 4px;padding-bottom:3px;border-bottom:1px solid #000}
   .detail-list{gap:0}
   .detail-list div{display:grid;grid-template-columns:25mm 1fr;gap:2mm;padding:2px 0;border-bottom:1px dashed #bbb}
