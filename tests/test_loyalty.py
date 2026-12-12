@@ -279,11 +279,20 @@ class LoyaltyTest(unittest.TestCase):
         program = self._start_program()
         order = self._order()
         html = self.staff.get(f"/panel/siparis/{order.id}").get_data(as_text=True)
-        self.assertNotIn("receipt-loyalty", html)
+        self.assertNotIn('class="receipt-loyalty"', html)
         self._enable_order_stamps(program)
-        self.assertIn("receipt-loyalty", self.staff.get(f"/panel/siparis/{order.id}").get_data(as_text=True))
+        self.assertIn('class="receipt-loyalty"', self.staff.get(f"/panel/siparis/{order.id}").get_data(as_text=True))
+        # Fişin altındaki not profilden kaydedilir ve en alta basılır.
+        token = self._csrf(self.staff, "/panel/profil")
+        self.staff.post("/panel/profil", data={"_csrf_token": token, "name": "Pion Coffee Shop", "email": "pion@kafe.com",
+                                               "receipt_width": "58mm",
+                                               "receipt_footer": "Bir aksilik olduysa   arayın.\n0507 499 87 85 · Pion Coffee"})
+        html = self.staff.get(f"/panel/siparis/{order.id}").get_data(as_text=True)
+        self.assertIn('<div class="receipt-footer">Bir aksilik olduysa arayın.\n0507 499 87 85 · Pion Coffee</div>', html)
+        self.assertLess(html.index('class="receipt-loyalty"'), html.index('class="receipt-footer"'))
+        self.assertIn("size: 58mm auto; margin: 0", html)
         cancelled = self._order("TY-2", status="Cancelled")
-        self.assertNotIn("receipt-loyalty", self.staff.get(f"/panel/siparis/{cancelled.id}").get_data(as_text=True))
+        self.assertNotIn('class="receipt-loyalty"', self.staff.get(f"/panel/siparis/{cancelled.id}").get_data(as_text=True))
 
     def test_order_claim_new_customer_gets_welcome_and_order_stamp_without_cashier(self):
         program = self._start_program()

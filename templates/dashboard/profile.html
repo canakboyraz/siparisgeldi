@@ -70,6 +70,11 @@
       </select>
       <p class="hint">Fiş yazdırırken seçilen genişlik ve yazı düzeni uygulanır.</p>
     </div>
+    <div class="field">
+      <label for="receipt-footer">Fişin altındaki not</label>
+      <textarea id="receipt-footer" name="receipt_footer" rows="3" maxlength="300" placeholder="Bir aksilik olduysa lütfen bizi arayın, telafi edelim. 05XX XXX XX XX · İşletme adı">{{ current_user.receipt_footer or '' }}</textarea>
+      <p class="hint">Her sipariş fişinin en altına basılır. Boş bırakırsan basılmaz.</p>
+    </div>
 
     <button class="btn btn-primary btn-lg" type="submit">Kaydet</button>
   </form>
