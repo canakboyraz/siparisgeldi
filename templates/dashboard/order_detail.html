@@ -182,10 +182,10 @@
     <div class="notice-box"><strong>Sipariş notu</strong><br>{{ detail.order_note }}</div>
     {% endif %}
     {% if detail.address %}
-    <div class="detail-block"><span>Adres</span><p>{{ detail.address }}</p></div>
+    <div class="detail-block is-address"><span>Adres</span><p>{{ detail.address }}</p></div>
     {% endif %}
     {% if detail.address_direction %}
-    <div class="detail-block"><span>Adres tarifi</span><p>{{ detail.address_direction }}</p></div>
+    <div class="detail-block is-address"><span>Adres tarifi</span><p>{{ detail.address_direction }}</p></div>
     {% endif %}
     {% if detail.flags %}
     <div class="flag-list">
