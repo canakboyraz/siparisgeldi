@@ -686,6 +686,9 @@ footer{border-top:1px solid var(--line);padding:2rem 0;color:var(--muted);font-s
   .main{display:block;padding:0;overflow:visible;width:100%;max-width:100%}
   .receipt-print-head{display:block;text-align:center;margin:0 0 8px;padding-bottom:6px;border-bottom:1px dashed #000;font-size:12px;font-weight:700}
   .receipt-print-head .receipt-brand{font-size:16px;font-weight:900;letter-spacing:0;margin-bottom:2px}
+  .receipt-print-head .rh-no{font-size:15px;font-weight:900}
+  .receipt-print-head .rh-code{font-size:15px;font-weight:900}
+  .receipt-print-head .rh-customer{font-size:16px;font-weight:900;margin:3px 0}
   .receipt-loyalty{display:block;text-align:center;margin:10px 0 0;padding-top:8px;border-top:1px dashed #000;break-inside:avoid;color:#000}
   .receipt-loyalty .rl-title{font-size:13px;font-weight:900}
   .receipt-loyalty .rl-qr{width:32mm;height:32mm;margin:6px auto}
