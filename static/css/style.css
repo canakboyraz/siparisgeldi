@@ -701,11 +701,12 @@ footer{border-top:1px solid var(--line);padding:2rem 0;color:var(--muted);font-s
   .order-lines .order-lines-head{font-size:10px}
   .order-lines .order-lines-head,.order-lines .order-line{grid-template-columns:minmax(0,1fr) 7mm 15mm;gap:1.5mm}
   .order-line .line-product{word-break:normal;overflow-wrap:anywhere}
-  .order-line.is-product{font-size:14px;font-weight:800;padding:4px 0}
+  .order-line.is-product{font-size:18px;font-weight:900;line-height:1.2;padding:5px 0}
   .order-line.is-product .line-product strong{font-weight:900}
-  .order-line.is-product .line-qty{font-size:15px;font-weight:900}
-  .order-line.is-option{font-size:12px;font-weight:700}
-  .receipt-footer{display:block;text-align:center;white-space:pre-line;font-size:11px;font-weight:800;line-height:1.35;margin:8px 0 0;padding-top:6px;border-top:1px dashed #000;break-inside:avoid}
+  .order-line.is-product .line-qty{font-size:20px;font-weight:900}
+  .order-line.is-product .line-price{font-size:12px;font-weight:800}
+  .order-line.is-option{font-size:14px;font-weight:800}
+  .receipt-footer{display:block;text-align:center;white-space:pre-line;font-size:14px;font-weight:900;line-height:1.35;margin:8px 0 0;padding-top:6px;border-top:1px dashed #000;break-inside:avoid}
   .grid-2,.detail-grid{display:block;margin:0}
   .main .card{border:0;border-radius:0;box-shadow:none;padding:0;margin:0 0 8px;background:#fff;break-inside:avoid;overflow:visible}
   .main .card + .card{margin-top:0}
