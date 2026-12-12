@@ -9,6 +9,7 @@ from models import Integration, MenuCategory, MenuItem, ProductAlias, User
 class TestConfig:
     TESTING = True
     SECRET_KEY = "test-only"
+    ENCRYPTION_KEY = "M0dkZ3VvQ1ZqZ0x2b3pXVmJ6a1FwR3hJb1N5c3h6Zkk="   # yalnız test
     SQLALCHEMY_DATABASE_URI = "sqlite://"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     RUN_SCHEDULER = False
@@ -44,6 +45,10 @@ class ProductAvailabilityTest(unittest.TestCase):
             session["_user_id"] = str(user.id)
             session["_fresh"] = True
             session["_csrf_token"] = "test"
+
+    def _new_aliases(self):
+        """Kurulumdaki 'Salep → Sahlep' eşleştirmesi dışındaki kayıtlar."""
+        return ProductAlias.query.filter(ProductAlias.user_id == self.uid, ProductAlias.alias_key != "salep").all()
 
     def tearDown(self):
         db.session.remove()
@@ -94,7 +99,7 @@ class ProductAvailabilityTest(unittest.TestCase):
         db.session.commit()
         self.client.post("/panel/platform-eslestirme", data={"_csrf_token": "test", "action": "detach",
                                                              "group": "Cappuccino (Büyük)"})
-        rows = ProductAlias.query.filter_by(user_id=self.uid).all()
+        rows = self._new_aliases()
         self.assertEqual([(r.alias_name, r.canonical_name) for r in rows], [("Cappuccino Büyük", "Capp B")])
 
     def test_platform_matching_bulk_links_picked_suggestions(self):
@@ -102,7 +107,7 @@ class ProductAvailabilityTest(unittest.TestCase):
             "_csrf_token": "test", "action": "bulk", "pick": ["0"],
             "names_0": ["Vanilya Latte", "Vanilya Latte (360 Ml)"], "canonical_0": "Vanilya Latte",
             "names_1": ["Cool Lime", "Cool Lime (420 Ml)"], "canonical_1": "Cool Lime"})
-        rows = ProductAlias.query.filter_by(user_id=self.uid).all()
+        rows = self._new_aliases()
         self.assertEqual([(r.alias_name, r.canonical_name) for r in rows], [("Vanilya Latte (360 Ml)", "Vanilya Latte")])
 
     def test_platform_matching_same_name_everywhere_is_already_linked(self):
@@ -110,7 +115,7 @@ class ProductAvailabilityTest(unittest.TestCase):
                                 "names": ["Berry Hibiscus", "Berry Hibiscus"], "canonical": "Berry Hibiscus"},
                                 follow_redirects=True)
         self.assertIn("zaten bağlı", resp.get_data(as_text=True))
-        self.assertEqual(ProductAlias.query.filter_by(user_id=self.uid).count(), 0)
+        self.assertEqual(self._new_aliases(), [])
 
     @patch("integrations.trendyolgo.set_meal_product_status")
     @patch("integrations.trendyolgo.get_meal_products", return_value=TGO_MENU)

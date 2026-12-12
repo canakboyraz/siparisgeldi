@@ -533,7 +533,7 @@ class MenuTest(unittest.TestCase):
         setting = MenuSetting.query.one()
         self.assertTrue(setting.staff_tg_token.startswith("p_"))
         # worker /start p_<token> → personel bağlanır, sahibin bağı değişmez
-        owner = User.query.one()
+        owner = db.session.get(User, self.owner.id)
         owner.telegram_chat_id = "111"
         db.session.commit()
         upd = [{"update_id": 5, "message": {"text": f"/start {setting.staff_tg_token}", "chat": {"id": 222, "first_name": "Doğa"}}}]
@@ -554,7 +554,7 @@ class MenuTest(unittest.TestCase):
         latte = MenuItem.query.filter_by(name="Latte").one()
         with mock.patch("notifications.telegram.send_message") as sent, \
              mock.patch("threading.Thread", side_effect=lambda target, **kw: mock.Mock(start=target)):
-            menu.notify_owner(menu.create_order(t, {"items": [{"id": latte.id, "qty": 1}]}, "dz"))
+            menu.create_order(t, {"items": [{"id": latte.id, "qty": 1}]}, "dz")   # bildirimi kendisi gönderir
         self.app.config["TESTING"] = True
         self.assertEqual(sorted(c.args[1] for c in sent.call_args_list), ["111", "222"])
         # link yenile: eski link çalışmaz; kaldır
