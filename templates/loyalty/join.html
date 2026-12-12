@@ -3,7 +3,8 @@
 {% block card %}
 <section class="lc-card lc-hero">
   <h1>Her {{ program.stamps_required }} damgada<br><span>{{ program.reward }}</span></h1>
-  <p>Kartına katıl, ilk ziyaretinde <b>{{ program.welcome_stamps }} damga</b> hediye.</p>
+  {% if order_claim %}<p>Siparişinin damgasını almak için kartını aç. Yeni kartta <b>{{ program.welcome_stamps }} damga</b> hediye, bu sipariş de <b>+{{ program.stamps_per_visit }}</b>.</p>
+  {% else %}<p>Kartına katıl, ilk ziyaretinde <b>{{ program.welcome_stamps }} damga</b> hediye.</p>{% endif %}
   <div class="lc-dots lc-dots-demo" aria-hidden="true">{% for i in range(program.stamps_required) %}<span class="{{ 'add' if i < program.welcome_stamps }}"></span>{% endfor %}</div>
 </section>
 <form method="post" class="lc-card lc-form" novalidate>
@@ -16,7 +17,7 @@
   <input id="lc-name" type="text" name="name" autocomplete="given-name" maxlength="40" value="{{ form.name or '' }}" placeholder="Ayşe">
   <label class="lc-consent"><input type="checkbox" name="consent" value="1">
     <span>Adım ve telefonumun yalnızca {{ program.name }} damga kartım için saklanmasını kabul ediyorum. <a href="{{ url_for('public.kvkk_notice') }}" target="_blank" rel="noopener">Aydınlatma metni</a></span></label>
-  <button class="btn btn-primary btn-block btn-lg" type="submit">Kartımı aç</button>
+  <button class="btn btn-primary btn-block btn-lg" type="submit">{{ 'Damgamı al' if order_claim else 'Kartımı aç' }}</button>
   <p class="lc-hint">Kayıt bir kez yapılır. Telefonun seni hatırlamazsa numaranı yazman yeterli.</p>
 </form>
 {% endblock %}

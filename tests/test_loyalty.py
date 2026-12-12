@@ -249,6 +249,119 @@ class LoyaltyTest(unittest.TestCase):
         self.assertIn("şu an kapalı", self.app.test_client().get(f"/k/{program.token}").get_data(as_text=True))
         self.assertEqual(self.app.test_client().get("/k/yokboyle").status_code, 404)
 
+    # ── Paket fişi QR'ı ──────────────────────────────────────────────────────
+
+    def _order(self, external_id="TY-1", status="Delivered", user=None, age_days=0):
+        from models import Order
+        order = Order(user_id=(user or self.owner).id, platform="trendyolgo", external_id=external_id,
+                      order_number=external_id, status=status, total_price=420,
+                      created_at=datetime.utcnow() - timedelta(days=age_days))
+        db.session.add(order)
+        db.session.commit()
+        return order
+
+    def _enable_order_stamps(self, program, days="3"):
+        token = self._csrf(self.staff, "/panel/sadakat")
+        self.staff.post("/panel/sadakat", data={"_csrf_token": token, "name": program.name, "reward": program.reward,
+                                                "stamps_required": "6", "welcome_stamps": "2", "stamps_per_visit": "1",
+                                                "cooldown_minutes": "30", "order_stamps_enabled": "1",
+                                                "order_claim_days": days})
+        db.session.expire_all()
+        self.assertTrue(program.order_stamps_enabled)
+
+    def _claim_path(self, order):
+        html = self.staff.get(f"/panel/siparis/{order.id}").get_data(as_text=True)
+        m = re.search(r'"(https?://[^"]+/k/[^"]+/s/[^"]+)"', html)
+        self.assertIsNotNone(m, "fişte damga QR'ı yok")
+        return m.group(1).split("localhost", 1)[1]
+
+    def test_order_receipt_qr_only_when_enabled(self):
+        program = self._start_program()
+        order = self._order()
+        html = self.staff.get(f"/panel/siparis/{order.id}").get_data(as_text=True)
+        self.assertNotIn("receipt-loyalty", html)
+        self._enable_order_stamps(program)
+        self.assertIn("receipt-loyalty", self.staff.get(f"/panel/siparis/{order.id}").get_data(as_text=True))
+        cancelled = self._order("TY-2", status="Cancelled")
+        self.assertNotIn("receipt-loyalty", self.staff.get(f"/panel/siparis/{cancelled.id}").get_data(as_text=True))
+
+    def test_order_claim_new_customer_gets_welcome_and_order_stamp_without_cashier(self):
+        program = self._start_program()
+        self._enable_order_stamps(program)
+        path = self._claim_path(self._order())
+        page = self.phone.get(path).get_data(as_text=True)
+        self.assertIn("Damgamı al", page)
+        token = re.search(r'name="_csrf_token" value="([^"]+)"', page).group(1)
+        r = self.phone.post(path, data={"_csrf_token": token, "name": "Ayşe", "phone": "05321234567", "consent": "1"})
+        self.assertEqual(r.status_code, 302)
+        customer = LoyaltyCustomer.query.one()
+        self.assertEqual(customer.stamps, 3)   # 2 hoş geldin + 1 paket
+        self.assertEqual(LoyaltyRequest.query.filter_by(status="pending").count(), 0)
+        kinds = sorted(r.kind for r in LoyaltyRequest.query.all())
+        self.assertEqual(kinds, ["order", "welcome"])
+
+        # Aynı fiş tekrar okutulunca damga eklenmez; başka telefon da kullanamaz.
+        self.phone.get(path)
+        db.session.expire_all()
+        self.assertEqual(customer.stamps, 3)
+        other = self.app.test_client()
+        page = other.get(path).get_data(as_text=True)
+        token = re.search(r'name="_csrf_token" value="([^"]+)"', page).group(1)
+        r = other.post(path, data={"_csrf_token": token, "name": "Ali", "phone": "05339998877", "consent": "1"})
+        self.assertIn("başka bir kartta", r.get_data(as_text=True))
+        self.assertEqual(LoyaltyCustomer.query.filter_by(phone="5339998877").one().stamps, 0)
+
+    def test_order_claim_known_customer_limits_and_invalid_fis(self):
+        program = self._start_program()
+        self._join(program)
+        self._decide(LoyaltyRequest.query.one().id, "onay")
+        self._enable_order_stamps(program)
+        customer = LoyaltyCustomer.query.one()
+        for i in range(2):   # kayıtlı müşteri: okutunca anında işlenir
+            r = self.phone.get(self._claim_path(self._order(f"TY-{i}")))
+            self.assertEqual(r.status_code, 302)
+        db.session.expire_all()
+        self.assertEqual(customer.stamps, 4)
+        r = self.phone.get(self._claim_path(self._order("TY-3")))   # günlük sınır
+        self.assertIn("sınırına", r.get_data(as_text=True))
+        db.session.expire_all()
+        self.assertEqual(customer.stamps, 4)
+
+        old = self._order("TY-old", age_days=1)
+        path = self._claim_path(old)
+        old.created_at = datetime.utcnow() - timedelta(days=4)
+        db.session.commit()
+        r = self.phone.get(path)
+        self.assertEqual(r.status_code, 410)
+        self.assertIn("süresi dolmuş", r.get_data(as_text=True))
+
+        order = self._order("TY-iptal")
+        path = self._claim_path(order)
+        order.status = "Cancelled"
+        db.session.commit()
+        self.assertIn("İptal", self.phone.get(path).get_data(as_text=True))
+
+        self.assertEqual(self.phone.get(f"/k/{program.token}/s/sahte").status_code, 410)
+        # Başka işletmenin siparişi bu programın imzasıyla bile çalışmaz.
+        from routes.loyalty import _claim_serializer
+        foreign = self._order("X-1", user=self.other)
+        with self.app.test_request_context():
+            claim = _claim_serializer().dumps({"p": program.id, "o": foreign.id})
+        self.assertEqual(self.phone.get(f"/k/{program.token}/s/{claim}").status_code, 410)
+
+        token = self._csrf(self.staff, "/panel/sadakat")
+        self.staff.post("/panel/sadakat", data={"_csrf_token": token, "name": program.name, "reward": program.reward,
+                                                "stamps_required": "6", "welcome_stamps": "2", "stamps_per_visit": "1",
+                                                "cooldown_minutes": "30"})
+        db.session.expire_all()
+        self.assertFalse(program.order_stamps_enabled)
+        self.assertIn("kapalı", self.phone.get(self._claim_path_raw(program, self._order("TY-9"))).get_data(as_text=True))
+
+    def _claim_path_raw(self, program, order):
+        from routes.loyalty import _claim_serializer
+        with self.app.test_request_context():
+            return f"/k/{program.token}/s/" + _claim_serializer().dumps({"p": program.id, "o": order.id})
+
 
 if __name__ == "__main__":
     unittest.main()

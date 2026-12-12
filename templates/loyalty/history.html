@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% block title %}Damga hareketleri · SiparişGeldi{% endblock %}
 {% block panel %}
-{% set kind_labels = {'welcome': 'İlk kayıt', 'visit': 'Ziyaret', 'reward': 'Ödül'} %}
+{% set kind_labels = {'welcome': 'İlk kayıt', 'visit': 'Ziyaret', 'order': 'Paket fişi', 'reward': 'Ödül'} %}
 <div class="page-head">
   <div><h1>Damga hareketleri</h1><p class="muted page-sub">Okutulan her kart; bekleyen, onaylanan, reddedilen istekler ve verilen ödüller.</p></div>
   <a class="btn btn-ghost" href="{{ url_for('loyalty.setup') }}">{{ icon('coffee', 16) }} Damga kartı</a>
