@@ -3617,7 +3617,8 @@ def _tgo_detail_context(order: Order, raw: dict) -> dict:
         "raw": raw,
         "items": _tgo_detail_items(raw),
         "totals": _generic_detail_totals(order.total_price),
-        "customer": _first_text(raw, "customerName", "customerFullName", "fullName") or "-",
+        "customer": _tgo_customer_name(raw) or "-",
+        "order_code": _first_text(raw, "orderCode"),
         "store": _first_text(raw, "storeName", "restaurantName", "sellerName") or "-",
         "source": app_raw or order.app_source or "-",
         "delivery": delivery_map.get(raw.get("deliveryType"), raw.get("deliveryType") or "-"),
@@ -3976,6 +3977,27 @@ def _first_text(data: dict, *keys) -> str:
         value = data.get(key)
         if value:
             return str(value).strip()
+    return ""
+
+
+def _tgo_customer_name(raw: dict) -> str:
+    """Trendyol Go siparişinde müşteri adı farklı yerlerde gelebiliyor: hepsine bakar."""
+    name = _first_text(raw, "customerName", "customerFullName", "fullName")
+    if name:
+        return name
+    joined = " ".join(p for p in (_first_text(raw, "customerFirstName"), _first_text(raw, "customerLastName")) if p)
+    if joined:
+        return joined
+    for key in ("customer", "address", "deliveryAddress", "shipmentAddress", "user", "userInformation"):
+        block = raw.get(key)
+        if not isinstance(block, dict):
+            continue
+        name = _first_text(block, "fullName", "name", "customerName")
+        if name:
+            return name
+        joined = " ".join(p for p in (_first_text(block, "firstName", "name"), _first_text(block, "lastName", "surname")) if p)
+        if joined:
+            return joined
     return ""
 
 

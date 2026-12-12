@@ -367,6 +367,23 @@ class LoyaltyTest(unittest.TestCase):
         with self.app.test_request_context():
             return f"/k/{program.token}/s/" + _claim_serializer().dumps({"p": program.id, "o": order.id})
 
+    def test_tgo_receipt_header_customer_and_code(self):
+        import json
+        from routes.dashboard import _tgo_customer_name
+        self.assertEqual(_tgo_customer_name({"customer": {"firstName": "Ayşe", "lastName": "Y."}}), "Ayşe Y.")
+        self.assertEqual(_tgo_customer_name({"customerFirstName": "Ali", "customerLastName": "K"}), "Ali K")
+        self.assertEqual(_tgo_customer_name({"address": {"firstName": "Can", "lastName": "B"}}), "Can B")
+        self.assertEqual(_tgo_customer_name({"customerName": "Deniz"}), "Deniz")
+        self.assertEqual(_tgo_customer_name({}), "")
+        order = self._order("1112223334")
+        order.raw_json = json.dumps({"orderNumber": "1112223334", "orderCode": "X7K2",
+                                     "customer": {"firstName": "Ayşe", "lastName": "Y."}})
+        db.session.commit()
+        html = self.staff.get(f"/panel/siparis/{order.id}").get_data(as_text=True)
+        self.assertIn('<div class="rh-no">Sipariş No: 1112223334</div>', html)
+        self.assertIn('<div class="rh-code">Kod: X7K2</div>', html)
+        self.assertIn('<div class="rh-customer">Ayşe Y.</div>', html)
+
 
 if __name__ == "__main__":
     unittest.main()
