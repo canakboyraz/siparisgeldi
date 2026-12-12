@@ -36,7 +36,6 @@
   <div class="rh-no">Sipariş No: {{ order.order_number or order.external_id }}</div>
   {% if detail.order_code %}<div class="rh-code">Kod: {{ detail.order_code }}</div>{% endif %}
   {% if detail.customer and detail.customer != '-' %}<div class="rh-customer">{{ detail.customer }}</div>{% endif %}
-  {% if detail.store and detail.store != '-' %}<div>{{ detail.store }}</div>{% endif %}
   <div>{{ order_created_local.strftime('%d.%m.%Y %H:%M') if order_created_local else 'Tarih yok' }}</div>
 </div>
 
@@ -159,12 +158,12 @@
   <div class="card">
     <div class="card-title">Sipariş bilgileri</div>
     <div class="detail-list">
-      <div><span>Platform</span><strong>{{ platform_label(order.platform) }}</strong></div>
-      <div><span>Sipariş numarası</span><strong>{{ order.order_number or order.external_id }}</strong></div>
-      {% if detail.order_code %}<div><span>Sipariş kodu</span><strong>{{ detail.order_code }}</strong></div>{% endif %}
+      {# Platform, numara, kod ve müşteri fişin başında büyük basılıyor; fişte tekrar etmesin #}
+      <div class="no-print"><span>Platform</span><strong>{{ platform_label(order.platform) }}</strong></div>
+      <div class="no-print"><span>Sipariş numarası</span><strong>{{ order.order_number or order.external_id }}</strong></div>
+      {% if detail.order_code %}<div class="no-print"><span>Sipariş kodu</span><strong>{{ detail.order_code }}</strong></div>{% endif %}
       <div><span>Kaynak</span><strong>{{ detail.source }}</strong></div>
-      <div><span>Şube</span><strong>{{ detail.store }}</strong></div>
-      <div><span>Müşteri</span><strong>{{ detail.customer }}</strong></div>
+      <div class="no-print"><span>Müşteri</span><strong>{{ detail.customer }}</strong></div>
       {% if detail.customer_id %}
       <div><span>Müşteri ID</span><strong>{{ detail.customer_id }}</strong></div>
       {% endif %}
