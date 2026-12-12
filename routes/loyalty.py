@@ -122,7 +122,6 @@ def _claim_order(program, claim):
 
 CLAIM_MESSAGES = {
     "used": "Bu fişin damgası başka bir kartta kullanılmış.",
-    "limit": "Bugün paket fişinden alabileceğin damga sınırına ulaştın. Yarın tekrar okutabilirsin.",
 }
 
 

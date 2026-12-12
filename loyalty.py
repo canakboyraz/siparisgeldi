@@ -13,7 +13,6 @@ from models import LoyaltyCustomer, LoyaltyOrderClaim, LoyaltyProgram, LoyaltyRe
 
 COOKIE_PREFIX = "sg_kart_"
 COOKIE_MAX_AGE = 2 * 365 * 24 * 3600
-ORDER_CLAIMS_PER_DAY = 2   # paket fişinden bir kişi 24 saatte en fazla bu kadar damga alır
 
 
 def normalize_phone(raw: str):
@@ -171,15 +170,11 @@ def order_claim_problem(program, order, now=None):
 def claim_order(program, customer, order, now=None):
     """Fişteki QR'dan damga: sipariş başına bir kez, onay beklemeden işlenir.
 
-    Dönüş: "ok" | "mine" (bu kişi zaten almış) | "used" (başkası almış) | "limit" (günlük sınır)."""
+    Dönüş: "ok" | "mine" (bu kişi zaten almış) | "used" (başkası almış)."""
     now = now or datetime.utcnow()
     existing = LoyaltyOrderClaim.query.filter_by(order_id=order.id).first()
     if existing:
         return "mine" if existing.customer_id == customer.id else "used"
-    recent = (LoyaltyOrderClaim.query.filter(LoyaltyOrderClaim.customer_id == customer.id,
-                                              LoyaltyOrderClaim.created_at > now - timedelta(hours=24)).count())
-    if recent >= ORDER_CLAIMS_PER_DAY:
-        return "limit"
     db.session.add(LoyaltyOrderClaim(program_id=program.id, order_id=order.id, customer_id=customer.id, created_at=now))
     req = LoyaltyRequest(program_id=program.id, customer_id=customer.id, kind="order",
                          stamps=max(1, program.stamps_per_visit), code=f"{secrets.randbelow(1000):03d}")

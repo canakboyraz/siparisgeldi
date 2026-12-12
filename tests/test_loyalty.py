@@ -317,15 +317,11 @@ class LoyaltyTest(unittest.TestCase):
         self._decide(LoyaltyRequest.query.one().id, "onay")
         self._enable_order_stamps(program)
         customer = LoyaltyCustomer.query.one()
-        for i in range(2):   # kayıtlı müşteri: okutunca anında işlenir
+        for i in range(5):   # kayıtlı müşteri: her farklı sipariş anında işlenir, günlük sınır yok
             r = self.phone.get(self._claim_path(self._order(f"TY-{i}")))
             self.assertEqual(r.status_code, 302)
         db.session.expire_all()
-        self.assertEqual(customer.stamps, 4)
-        r = self.phone.get(self._claim_path(self._order("TY-3")))   # günlük sınır
-        self.assertIn("sınırına", r.get_data(as_text=True))
-        db.session.expire_all()
-        self.assertEqual(customer.stamps, 4)
+        self.assertEqual(customer.stamps, 7)
 
         old = self._order("TY-old", age_days=1)
         path = self._claim_path(old)
