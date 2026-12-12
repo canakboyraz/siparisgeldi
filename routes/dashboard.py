@@ -1379,6 +1379,7 @@ def order_detail(order_id):
     trendyolgo_actions = _tgo_order_actions(order, detail)
     return render_template(
         "dashboard/order_detail.html",
+        loyalty_receipt=_loyalty_receipt(order),
         order=order,
         order_created_local=_order_local_datetime(order),
         detail=detail,
@@ -1390,6 +1391,16 @@ def order_detail(order_id):
         trendyolgo_actions=trendyolgo_actions,
         receipt_width=current_user.receipt_width if current_user.receipt_width in {value for value, _ in RECEIPT_WIDTH_OPTIONS} else "80mm",
     )
+
+
+def _loyalty_receipt(order: Order):
+    """Damga kartında paket QR'ı açıksa fişin altına basılacak bilgi; değilse None."""
+    import loyalty
+    from routes.loyalty import order_claim_url
+    program = loyalty.get_program(current_user)
+    if not program or loyalty.order_claim_problem(program, order):
+        return None
+    return {"url": order_claim_url(program, order), "program": program}
 
 
 @dashboard_bp.route("/maliyetler", methods=["GET", "POST"])

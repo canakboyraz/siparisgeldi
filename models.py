@@ -473,6 +473,8 @@ class LoyaltyProgram(db.Model):
     notify_inactive_days = db.Column(db.Integer, default=7)         # kaç gün gelmeyene
     notify_min_hours = db.Column(db.Integer, default=24)            # kişi başı iki bildirim arası en az
     notify_max_reminders = db.Column(db.Integer, default=3)         # ziyaret gelene kadar en fazla hatırlatma
+    order_stamps_enabled = db.Column(db.Boolean, default=False)     # paket fişine tek kullanımlık damga QR'ı
+    order_claim_days = db.Column(db.Integer, default=3)             # fiş QR'ı kaç gün geçerli
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     user = db.relationship("User", backref=db.backref("loyalty_program", uselist=False, cascade="all, delete-orphan"))
@@ -514,6 +516,19 @@ class LoyaltyRequest(db.Model):
 
     customer = db.relationship("LoyaltyCustomer", backref=db.backref("requests", lazy="dynamic", cascade="all, delete-orphan"))
 
+
+
+class LoyaltyOrderClaim(db.Model):
+    """Paket siparişi fişindeki tek kullanımlık QR ile alınan damga (sipariş başına bir kez)."""
+    __tablename__ = "loyalty_order_claims"
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(db.Integer, db.ForeignKey("loyalty_programs.id"), nullable=False, index=True)
+    order_id = db.Column(db.Integer, nullable=False, unique=True)   # FK yok: sipariş silinse de tekrar kullanılamasın
+    customer_id = db.Column(db.Integer, db.ForeignKey("loyalty_customers.id"), nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    customer = db.relationship("LoyaltyCustomer", backref=db.backref("order_claims", lazy="dynamic", cascade="all, delete-orphan"))
 
 
 class WalletRegistration(db.Model):

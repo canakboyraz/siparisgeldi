@@ -99,6 +99,78 @@ def join(token):
     return _with_cookie(redirect(_card_url(program, customer)), program, customer)
 
 
+def _claim_serializer():
+    return URLSafeSerializer(current_app.config["SECRET_KEY"], salt="loyalty-order")
+
+
+def order_claim_url(program, order) -> str:
+    """Paket fişine basılan tek kullanımlık damga adresi (siparişe özel, imzalı)."""
+    claim = _claim_serializer().dumps({"p": program.id, "o": order.id})
+    return url_for("loyalty_public.order_claim", token=program.token, claim=claim, _external=True)
+
+
+def _claim_order(program, claim):
+    try:
+        data = _claim_serializer().loads(claim)
+    except BadSignature:
+        return None
+    if not isinstance(data, dict) or data.get("p") != program.id:
+        return None
+    from models import Order
+    return db.session.get(Order, data.get("o")) if isinstance(data.get("o"), int) else None
+
+
+CLAIM_MESSAGES = {
+    "used": "Bu fişin damgası başka bir kartta kullanılmış.",
+}
+
+
+def _finish_claim(program, customer, order):
+    result = loyalty.claim_order(program, customer, order)
+    if result in CLAIM_MESSAGES:
+        return _with_cookie(make_response(render_template("loyalty/closed.html", program=program,
+                                                           message=CLAIM_MESSAGES[result])), program, customer)
+    return _with_cookie(redirect(_card_url(program, customer)), program, customer)
+
+
+@loyalty_public_bp.route("/k/<token>/s/<claim>", methods=["GET", "POST"])
+def order_claim(token, claim):
+    """Paket fişindeki QR: kayıtlı müşteriye damgayı hemen işler, yeni müşteriyi kayıt edip işler."""
+    program = _active_program(token)
+    order = _claim_order(program, claim)
+    problem = loyalty.order_claim_problem(program, order)
+    if problem:
+        return render_template("loyalty/closed.html", program=program, message=problem), 410
+    customer = _cookie_customer(program)
+    if request.method == "GET":
+        if customer:
+            return _finish_claim(program, customer, order)
+        return render_template("loyalty/join.html", program=program, form={}, order_claim=True)
+
+    name = " ".join((request.form.get("name") or "").split())[:40]
+    phone = loyalty.normalize_phone(request.form.get("phone"))
+    existing = LoyaltyCustomer.query.filter_by(program_id=program.id, phone=phone).first() if phone else None
+    error = None
+    if not phone:
+        error = "Telefon numaranı 05XX XXX XX XX şeklinde yaz."
+    elif existing:
+        pass
+    elif len(name) < 2:
+        error = "Bu numarayla kart yok. Yeni kart için adını da yaz."
+    elif request.form.get("consent") != "1":
+        error = "Devam etmek için aydınlatma metnini onayla."
+    if error:
+        return render_template("loyalty/join.html", program=program, error=error, order_claim=True,
+                               form={"name": name, "phone": request.form.get("phone", "")}), 400
+    customer = existing
+    if not customer:
+        customer = LoyaltyCustomer(program_id=program.id, name=name, phone=phone)
+        db.session.add(customer)
+        db.session.commit()
+        loyalty.request_stamp(program, customer, "welcome")
+    return _finish_claim(program, customer, order)
+
+
 def _render_card(program, customer):
     key = card_key(program, customer)
     import wallet
@@ -242,6 +314,8 @@ def setup():
         program.stamps_per_visit = _int("stamps_per_visit", 1, 1, 5)
         program.cooldown_minutes = _int("cooldown_minutes", 30, 0, 24 * 60)
         program.is_active = request.form.get("is_active", "1") == "1"
+        program.order_stamps_enabled = request.form.get("order_stamps_enabled") == "1"
+        program.order_claim_days = _int("order_claim_days", 3, 1, 14)
         db.session.commit()
         flash("Damga kartı ayarları kaydedildi.", "success")
         return redirect(url_for("loyalty.setup"))
@@ -405,7 +479,7 @@ def delete_customer(customer_id):
 HISTORY_FILTERS = {
     "": ("Tümü", None),
     "bekleyen": ("Bekleyen", ("pending", None)),
-    "onay": ("Onaylanan", ("approved", ("welcome", "visit"))),
+    "onay": ("Onaylanan", ("approved", ("welcome", "visit", "order"))),
     "red": ("Reddedilen", ("rejected", None)),
     "odul": ("Ödül", ("approved", ("reward",))),
 }

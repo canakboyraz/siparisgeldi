@@ -11,6 +11,7 @@ from models import BranchLink, ProductCost, User
 class TestConfig:
     TESTING = True
     SECRET_KEY = "test-only"
+    ENCRYPTION_KEY = "M0dkZ3VvQ1ZqZ0x2b3pXVmJ6a1FwR3hJb1N5c3h6Zkk="   # yalnız test
     SQLALCHEMY_DATABASE_URI = "sqlite://"
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     RUN_SCHEDULER = False
@@ -28,6 +29,9 @@ def fake_compute(user_id, start, end):
 class BranchesTest(unittest.TestCase):
     def setUp(self):
         self.app = create_app(TestConfig, start_scheduler=False)
+        from flask import g
+        # Testte app bağlamı istekler arasında paylaşılıyor; her istekte oturumdaki kullanıcıyı yeniden okut.
+        self.app.before_request(lambda: g.pop("_login_user", None) and None)
         self.context = self.app.app_context()
         self.context.push()
         future = datetime.utcnow() + timedelta(days=30)
@@ -47,6 +51,7 @@ class BranchesTest(unittest.TestCase):
         with self.client.session_transaction() as session:
             session["_user_id"] = str(user.id)
             session["_fresh"] = True
+            session["_csrf_token"] = "test"
 
     def invite_and_accept(self, branch, label):
         self.login(self.owner)

@@ -9,7 +9,7 @@ import secrets
 from datetime import datetime, timedelta
 
 from extensions import db
-from models import LoyaltyCustomer, LoyaltyProgram, LoyaltyRequest
+from models import LoyaltyCustomer, LoyaltyOrderClaim, LoyaltyProgram, LoyaltyRequest
 
 COOKIE_PREFIX = "sg_kart_"
 COOKIE_MAX_AGE = 2 * 365 * 24 * 3600
@@ -150,6 +150,46 @@ def card_state(program, customer) -> dict:
         "last_stamps": last.stamps if last else 0,
         "cooldown": cooldown_left(program, customer),
     }
+
+
+def order_claim_problem(program, order, now=None):
+    """Paket fişindeki QR bu sipariş için kullanılabilir mi? Sorun yoksa None, varsa müşteriye gösterilecek metin."""
+    if not program.is_active or not program.order_stamps_enabled:
+        return "Paket damgası şu an kapalı."
+    if not order or order.user_id != program.user_id:
+        return "Bu fiş tanınmadı."
+    from routes.dashboard import _is_cancelled_order, _is_refunded_order
+    if _is_cancelled_order(order) or _is_refunded_order(order):
+        return "İptal ya da iade edilen siparişlerde damga verilmez."
+    days = max(1, program.order_claim_days or 3)
+    if order.created_at and (now or datetime.utcnow()) - order.created_at > timedelta(days=days):
+        return f"Bu fişin süresi dolmuş. Fişteki damga sipariş tarihinden itibaren {days} gün geçerli."
+    return None
+
+
+def claim_order(program, customer, order, now=None):
+    """Fişteki QR'dan damga: sipariş başına bir kez, onay beklemeden işlenir.
+
+    Dönüş: "ok" | "mine" (bu kişi zaten almış) | "used" (başkası almış)."""
+    now = now or datetime.utcnow()
+    existing = LoyaltyOrderClaim.query.filter_by(order_id=order.id).first()
+    if existing:
+        return "mine" if existing.customer_id == customer.id else "used"
+    db.session.add(LoyaltyOrderClaim(program_id=program.id, order_id=order.id, customer_id=customer.id, created_at=now))
+    req = LoyaltyRequest(program_id=program.id, customer_id=customer.id, kind="order",
+                         stamps=max(1, program.stamps_per_visit), code=f"{secrets.randbelow(1000):03d}")
+    db.session.add(req)
+    try:
+        db.session.commit()
+    except Exception:   # aynı fiş iki kez aynı anda okutuldu: benzersiz sipariş kuralı ikinciyi durdurur
+        db.session.rollback()
+        return "used"
+    approve(req)
+    # Kayıtta oluşan hoş geldin damgası gerçek bir siparişe bağlı: kasa onayı beklemeden işlenir.
+    welcome = pending_for(customer)
+    if welcome and welcome.kind == "welcome":
+        approve(welcome)
+    return "ok"
 
 
 def find_customer(program, customer_id):

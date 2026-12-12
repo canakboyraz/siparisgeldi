@@ -277,4 +277,19 @@
   </form>
 </div>
 
+{% if loyalty_receipt %}
+{% set lp = loyalty_receipt.program %}
+<div class="card no-print">
+  <div class="card-title" style="font-size:.95rem">Damga kartı QR'ı</div>
+  <p class="hint" style="margin:0">Fişin altına bu siparişe özel, tek kullanımlık damga QR'ı basılacak. {{ lp.order_claim_days or 3 }} gün geçerli.</p>
+</div>
+<div class="receipt-loyalty" aria-hidden="true">
+  <div class="rl-title">{{ lp.name }} damga kartı</div>
+  <div class="rl-qr" id="rl-qr"></div>
+  <div class="rl-text">Okut, bu siparişin damgasını al.<br>Her {{ lp.stamps_required }} damgada <b>{{ lp.reward }}</b>.</div>
+  <div class="rl-small">Tek kullanımlık · {{ lp.order_claim_days or 3 }} gün geçerli</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>(function(){try{var q=qrcode(0,"M");q.addData({{ loyalty_receipt.url|tojson }});q.make();document.getElementById("rl-qr").innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});}catch(e){}})();</script>
+{% endif %}
 {% endblock %}
