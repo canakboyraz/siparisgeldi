@@ -4026,6 +4026,8 @@ def profile():
         if receipt_width not in {value for value, _ in receipt_width_options}:
             receipt_width = "80mm"
         current_user.receipt_width = receipt_width
+        footer = "\n".join(" ".join(line.split()) for line in (request.form.get("receipt_footer") or "").splitlines())
+        current_user.receipt_footer = footer.strip()[:300] or None
 
         if current_pw or new_pw:
             if not current_user.check_password(current_pw):

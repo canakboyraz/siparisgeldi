@@ -4,14 +4,18 @@
 <style class="no-print">
   @media print {
     {% if receipt_width == '58mm' %}
-    @page { size: 58mm auto; margin: 3mm; }
-    html, body { width: 58mm; max-width: 58mm; }
+    @page { size: 58mm auto; margin: 0; }
+    html, body { width: 100%; max-width: none; margin: 0; }
+    .main { padding: 0 1mm !important; }
+    .receipt-loyalty .rl-qr { width: 40mm; height: 40mm; }
     {% elif receipt_width == 'A4' %}
     @page { size: A4; margin: 12mm; }
     html, body { width: auto; max-width: none; }
     {% else %}
-    @page { size: 80mm auto; margin: 4mm; }
-    html, body { width: 80mm; max-width: 80mm; }
+    @page { size: 80mm auto; margin: 0; }
+    html, body { width: 100%; max-width: none; margin: 0; }
+    .main { padding: 0 2mm !important; }
+    .receipt-loyalty .rl-qr { width: 46mm; height: 46mm; }
     {% endif %}
   }
 </style>
@@ -291,5 +295,8 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>(function(){try{var q=qrcode(0,"M");q.addData({{ loyalty_receipt.url|tojson }});q.make();document.getElementById("rl-qr").innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});}catch(e){}})();</script>
+{% endif %}
+{% if current_user.receipt_footer %}
+<div class="receipt-footer">{{ current_user.receipt_footer }}</div>
 {% endif %}
 {% endblock %}
