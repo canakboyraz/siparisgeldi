@@ -24,6 +24,7 @@
   </form>
 </div>
 {% endif %}
+<div class="av-legend muted"><span class="av-b av-tgo on"><i class="av-logo">TY</i>Trendyol Go</span><span class="av-b av-mig on"><i class="av-logo">M</i>Migros Yemek</span><span class="av-b av-qr on"><i class="av-logo">{{ icon('qr', 11) }}</i>QR menü</span><span>· yeşil = satışta, kırmızı = kapalı</span></div>
 <div class="card av-platforms">
   <span class="av-chip {{ 'on' if tgo_ready else 'off' }}">{{ icon('check' if tgo_ready else 'x', 14) }} Trendyol Go{% if not tgo_ready %} · <a href="{{ url_for('dashboard.trendyolgo_setup') }}">bağla</a>{% endif %}</span>
   <span class="av-chip on">{{ icon('check', 14) }} QR menü</span>
@@ -63,9 +64,9 @@
       <div class="av-name">
         <b>{{ r.name }}</b>{% if r.merged %} <small class="av-merged" title="Eşleştirilmiş ürün">eşleşmiş</small>{% endif %}
         <div class="av-badges">
-          {% for p in r.trendyolgo %}<span class="av-b {{ 'on' if p.on else 'off' }}" title="{{ p.name }}">Trendyol Go · {{ 'Açık' if p.on else 'Kapalı' }}</span>{% endfor %}
-          {% for p in r.migros %}<span class="av-b {{ 'on' if p.on else 'off' }}" title="{{ p.name }}">Migros · {{ 'Açık' if p.on else 'Kapalı' }}</span>{% endfor %}
-          {% for p in r.qr %}<span class="av-b {{ 'on' if p.on else 'off' }}" title="{{ p.name }}">QR menü · {{ 'Açık' if p.on else 'Tükendi' }}</span>{% endfor %}
+          {% for p in r.trendyolgo %}<span class="av-b av-tgo {{ 'on' if p.on else 'off' }}" title="Trendyol Go · {{ p.name }} · {{ 'Açık' if p.on else 'Kapalı' }}"><i class="av-logo">TY</i><span class="av-st">{{ '✓ Açık' if p.on else '✕ Kapalı' }}</span></span>{% endfor %}
+          {% for p in r.migros %}<span class="av-b av-mig {{ 'on' if p.on else 'off' }}" title="Migros Yemek · {{ p.name }} · {{ 'Açık' if p.on else 'Kapalı' }}"><i class="av-logo">M</i><span class="av-st">{{ '✓ Açık' if p.on else '✕ Kapalı' }}</span></span>{% endfor %}
+          {% for p in r.qr %}<span class="av-b av-qr {{ 'on' if p.on else 'off' }}" title="QR menü · {{ p.name }} · {{ 'Açık' if p.on else 'Tükendi' }}"><i class="av-logo">{{ icon('qr', 11) }}</i><span class="av-st">{{ '✓ Açık' if p.on else '✕ Tükendi' }}</span></span>{% endfor %}
         </div>
       </div>
       <form method="post" class="av-act">

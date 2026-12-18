@@ -59,8 +59,8 @@ class ProductAvailabilityTest(unittest.TestCase):
     def test_page_groups_aliases(self, _menu):
         html = self.client.get("/panel/urun-durumu").get_data(as_text=True)
         self.assertIn("Sahlep", html)
-        self.assertIn("QR menü · Açık", html)
-        self.assertIn("Trendyol Go · Kapalı", html)   # Latte
+        self.assertIn('class="av-b av-qr on" title="QR menü · Salep · Açık"', html)
+        self.assertIn('class="av-b av-tgo off" title="Trendyol Go · Latte · Kapalı"', html)   # Latte
 
     @patch("integrations.trendyolgo.set_meal_product_status")
     @patch("integrations.trendyolgo.get_meal_products", return_value=TGO_MENU)
