@@ -191,14 +191,30 @@ def get_store_menu_products(store_id, store_group_id, api_key: str, secret_key: 
                 "id": pid,
                 "name": str(item.get("productName") or "").strip(),
                 "status": str(item.get("status") or "").upper(),
-                "price": _menu_price(item, ("price", "salePrice", "salesPrice", "sellingPrice", "productPrice",
-                                            "unitPrice", "menuPrice", "listPrice")),
-                "list_price": _menu_price(item, ("strikeThroughPrice", "strikethroughPrice", "crossedPrice",
-                                                 "oldPrice", "originalPrice")),
+                # Migros menüsünde "Fiyat" = defaultPrimaryDiscountedPrice, "Üstü çizili" = defaultPrimaryPrice
+                "price": _menu_price(item, ("defaultPrimaryDiscountedPrice", "price", "salePrice", "salesPrice",
+                                            "sellingPrice", "productPrice", "unitPrice", "menuPrice",
+                                            "defaultPrimaryPrice", "listPrice")),
+                "list_price": _menu_price(item, ("defaultPrimaryPrice", "strikeThroughPrice", "strikethroughPrice",
+                                                 "crossedPrice", "oldPrice", "originalPrice")),
                 "raw_keys": sorted(item.keys()) if not rows else None,
                 "section": section,
             })
+    _normalize_pennies(rows)
     return rows
+
+
+def _normalize_pennies(rows):
+    """Migros tutarları bazı servislerde kuruş olarak gelir: menüdeki tüm fiyatlar tam sayı ve
+    ortancası 1000'in üstündeyse (ör. 22000 = 220 TL) kuruştan TL'ye çevrilir."""
+    values = sorted(r["price"] for r in rows if r.get("price"))
+    if not values:
+        return
+    if values[len(values) // 2] > 1000 and all(float(v).is_integer() for v in values):
+        for r in rows:
+            for key in ("price", "list_price"):
+                if r.get(key):
+                    r[key] = r[key] / 100.0
 
 
 def set_product_status(store_id, product_id, active: bool, api_key: str, secret_key: str,
