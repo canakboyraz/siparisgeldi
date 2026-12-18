@@ -12,9 +12,21 @@
     <button class="icon-btn order-sound-toggle" id="order-sound-toggle" type="button" aria-pressed="false" title="Yeni sipariş sesi">
       <span class="sound-on">{{ icon('bell', 18) }}</span><span class="sound-off">{{ icon('bell-off', 18) }}</span><span class="sound-label">Ses kapalı</span>
     </button>
+    <label class="auto-print-toggle" title="Bu cihazda yeni gelen siparişlerin fişi kendiliğinden basılır">
+      <input type="checkbox" id="auto-print-toggle"><span>Otomatik fiş</span>
+    </label>
     <a class="btn btn-ghost" href="{{ url_for('dashboard.orders') }}">{{ icon('list', 16) }}Arşiv</a>
   </div>
 </div>
+<details class="auto-print-help" id="auto-print-help" hidden>
+  <summary>Fişin yazdırma penceresi açılmadan basılması için</summary>
+  <ol>
+    <li>Masaüstündeki Chrome kısayoluna sağ tıklayıp <b>Özellikler</b>'i açın.</li>
+    <li><b>Hedef</b> satırının sonuna bir boşluk bırakıp <code>--kiosk-printing</code> ekleyin ve kaydedin.</li>
+    <li>Chrome'u tamamen kapatıp bu kısayoldan açın; varsayılan yazıcı olarak fiş yazıcınızı seçin.</li>
+  </ol>
+  <p class="muted">Otomatik fiş yalnızca bu cihazda açılır; ekran açık kaldığı sürece yeni gelen her sipariş bir kez basılır.</p>
+</details>
 
 <nav class="status-tabs" id="status-tabs" aria-label="Durum">
   {% set tabs = [('aktif','Aktif',counts.active,''),('bekleyen','Kabul bekleyen',counts.pending,''),('geciken','2 dk+ bekleyen',counts.warning,'hot'),('sorunlu','İptal / sorunlu',counts.problem,''),('iptal','İptal',counts.cancelled,''),('iade','İade',counts.refunded,'')] %}
@@ -74,7 +86,7 @@
   <div class="active-order-grid">
     {% for row in rows %}
     {% set o = row.order %}
-    <article class="ticket {{ 'ticket-alert' if row.is_unaccepted_warning else '' }} {{ 'ticket-pending' if row.quick_action else '' }}">
+    <article data-order-id="{{ o.id }}" class="ticket {{ 'ticket-alert' if row.is_unaccepted_warning else '' }} {{ 'ticket-pending' if row.quick_action else '' }}">
       <header class="ticket-head">
         <div>
           <a class="ticket-no" href="{{ url_for('dashboard.order_detail', order_id=o.id) }}">#{{ o.order_number or o.external_id }}</a>
@@ -314,6 +326,68 @@
       printOrder(button);
     });
 
+    // --- Otomatik fiş: bu cihazda açıksa yeni beliren siparişler sırayla bir kez basılır.
+    var autoKey = "sg_auto_print";
+    var seenKey = "sg_seen_orders";
+    var autoToggle = document.getElementById("auto-print-toggle");
+    var autoHelp = document.getElementById("auto-print-help");
+    var printQueue = [];
+    var onActiveTab = {{ 'true' if filters.durum == 'aktif' else 'false' }};
+    var printBusy = false;
+    function autoEnabled() {
+      try { return window.localStorage.getItem(autoKey) === "1"; } catch (e) { return false; }
+    }
+    function seenIds() {
+      try { return JSON.parse(window.localStorage.getItem(seenKey) || "[]"); } catch (e) { return []; }
+    }
+    function saveSeen(ids) {
+      try { window.localStorage.setItem(seenKey, JSON.stringify(ids.slice(-500))); } catch (e) {}
+    }
+    function boardTicketIds() {
+      return Array.prototype.map.call(document.querySelectorAll("#ticket-board .ticket[data-order-id]"),
+        function (el) { return el.getAttribute("data-order-id"); });
+    }
+    function markAllSeen() {
+      var ids = seenIds();
+      boardTicketIds().forEach(function (id) { if (ids.indexOf(id) === -1) ids.push(id); });
+      saveSeen(ids);
+    }
+    function runPrintQueue() {
+      if (printBusy || !printQueue.length) return;
+      var id = printQueue.shift();
+      var button = document.querySelector('.ticket-print[data-order-id="' + id + '"]');
+      if (!button) { runPrintQueue(); return; }
+      printBusy = true;
+      printOrder(button);
+      window.setTimeout(function () { printBusy = false; runPrintQueue(); }, 7000);
+    }
+    function autoPrintNew() {
+      if (!autoEnabled() || !onActiveTab) return;
+      var ids = seenIds();
+      var printed = printedIds();
+      boardTicketIds().forEach(function (id) {
+        if (ids.indexOf(id) !== -1) return;
+        ids.push(id);
+        if (printed.indexOf(id) === -1 && printQueue.indexOf(id) === -1) printQueue.push(id);
+      });
+      saveSeen(ids);
+      runPrintQueue();
+    }
+    function syncAutoToggle() {
+      if (autoToggle) autoToggle.checked = autoEnabled();
+      if (autoHelp) autoHelp.hidden = !autoEnabled();
+    }
+    if (autoToggle) {
+      autoToggle.addEventListener("change", function () {
+        try { window.localStorage.setItem(autoKey, autoToggle.checked ? "1" : "0"); } catch (e) {}
+        if (autoToggle.checked) markAllSeen();
+        syncAutoToggle();
+      });
+    }
+    syncAutoToggle();
+    // Ekran açıldığında listede duran eski siparişler basılmaz; yalnız bundan sonra gelenler.
+    markAllSeen();
+
     // --- Ekranı elle yenilemeye gerek kalmadan listeyi tazele.
     var refreshing = false;
     var pageBusyUntil = 0;
@@ -331,6 +405,7 @@
           if (fresh && current && fresh.innerHTML !== current.innerHTML) current.innerHTML = fresh.innerHTML;
         });
         decoratePrinted();
+        autoPrintNew();
       } catch (error) {
         // Ağ hatasında bir sonraki turda tekrar dener.
       } finally {

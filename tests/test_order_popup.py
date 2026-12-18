@@ -82,3 +82,15 @@ class ActiveOrdersPrintTest(OrderPopupTest):
         self.assertNotIn("window.print(); }, 300", plain)
         self.assertIn("window.print(); }, 300", auto)
         self.assertIn("window.self !== window.top", auto)
+
+
+class AutoPrintTest(OrderPopupTest):
+    def test_auto_print_toggle_and_ticket_ids(self):
+        o = self.add("ap1", "Picking")
+        html = self.client.get("/panel/aktif-siparisler").get_data(as_text=True)
+        self.assertIn('id="auto-print-toggle"', html)
+        self.assertIn(f'data-order-id="{o.id}" class="ticket', html)
+        self.assertIn("var onActiveTab = true;", html)
+        self.assertIn("--kiosk-printing", html)
+        other = self.client.get("/panel/aktif-siparisler?durum=iptal").get_data(as_text=True)
+        self.assertIn("var onActiveTab = false;", other)
