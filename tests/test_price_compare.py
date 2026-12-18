@@ -115,3 +115,23 @@ class PageTest(unittest.TestCase):
             worker.send_price_diff_alerts(self.app)
         self.assertEqual(send.call_count, 1)
         self.assertTrue(AppState.get(f"price_diff:{self.user.id}"))
+
+
+class FreshnessAndMigrosParseTest(unittest.TestCase):
+    def test_stale_ys_price_not_counted(self):
+        now = datetime(2026, 12, 18, 12, 0)
+        ys = {"browni": {"name": "Browni", "price": 250, "last_at": datetime(2026, 12, 9)},
+              "latte": {"name": "Latte", "price": 170, "last_at": datetime(2026, 12, 17)}}
+        rows = {r["name"]: r for r in price_check.build_rows(
+            [{"name": "Browni", "price": 300, "status": "ACTIVE"}, {"name": "Latte", "price": 200, "status": "ACTIVE"}],
+            None, ys, now=now)}
+        self.assertEqual(rows["Browni"]["status"], "tek")
+        self.assertTrue(rows["Browni"]["yemeksepeti"]["stale"])
+        self.assertEqual(rows["Latte"]["status"], "farkli")
+
+    def test_migros_menu_price_shapes(self):
+        from integrations.migros import _menu_price
+        self.assertEqual(_menu_price({"price": {"amountAsPenny": 22000}}, ("price",)), 220.0)
+        self.assertEqual(_menu_price({"salePrice": "180,5"}, ("price", "salePrice")), 180.5)
+        self.assertEqual(_menu_price({"unitPrice": 150}, ("price", "unitPrice")), 150.0)
+        self.assertIsNone(_menu_price({"price": None}, ("price",)))

@@ -4277,6 +4277,10 @@ def _price_compare_rows(user_id):
         try:
             migros_products = migros.get_store_menu_products(mig.migros_store_id, mig.migros_group_id,
                                                              mig.migros_api_key, secret)
+            if migros_products and not any(p.get("price") for p in migros_products):
+                keys = next((p.get("raw_keys") for p in migros_products if p.get("raw_keys")), None) or []
+                errors.append("Migros menüsünde fiyat alanı okunamadı; Migros fiyatları gösterilemiyor. "
+                              f"(alanlar: {', '.join(map(str, keys))[:300]})")
         except Exception as e:
             errors.append(f"Migros Yemek menüsü alınamadı: {e}")
     ys_prices = price_check.ys_recent_prices(price_check.ys_orders_since(user_id), aliases)
