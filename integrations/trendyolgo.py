@@ -263,6 +263,32 @@ def get_meal_products(supplier_id: str, store_id: str, api_key: str, api_secret:
     return rows
 
 
+def get_reviews(supplier_id: str, store_id: str, api_key: str, api_secret: str,
+                start_ms: int = None, end_ms: int = None, page: int = 0, size: int = 50) -> list:
+    """Restoran değerlendirme ve yorumları (Trendyol Go Yemek, son 7 gün yorum yapılabilir)."""
+    from urllib.parse import urlencode
+    params = {"page": page, "size": size}
+    if start_ms:
+        params["startDate"] = int(start_ms)
+    if end_ms:
+        params["endDate"] = int(end_ms)
+    endpoint = (f"/integrator/review/meal/suppliers/{supplier_id}/stores/{store_id}/reviews/filter?"
+                + urlencode(params))
+    data = _request("GET", endpoint, supplier_id, api_key, api_secret) or {}
+    if isinstance(data, list):
+        return data
+    for key in ("content", "reviews", "data", "items"):
+        if isinstance(data.get(key), list):
+            return data[key]
+    return [data] if data.get("reviewId") else []
+
+
+def answer_review(supplier_id: str, store_id: str, api_key: str, api_secret: str, review_id: str, text: str):
+    """Müşteri yorumuna restoran cevabı gönderir (Trendyol onayından sonra yayınlanır)."""
+    endpoint = f"/integrator/review/meal/suppliers/{supplier_id}/stores/{store_id}/reviews/{review_id}/answer"
+    return _request("POST", endpoint, supplier_id, api_key, api_secret, {"text": text})
+
+
 def set_meal_product_status(supplier_id: str, store_id: str, api_key: str, api_secret: str,
                             product_id, active: bool):
     """Ürünü Trendyol Go Yemek'te satışa açar (ACTIVE) ya da kapatır (PASSIVE)."""
