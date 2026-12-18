@@ -703,6 +703,37 @@ def send_price_diff_alerts(app):
                 print(f"[FİYAT] karşılaştırma hatası user={uid}: {e}")
 
 
+def sync_reviews(app):
+    """Trendyol Go Yemek yorumlarını çeker; yeni düşük puanlı yorumları bildirir."""
+    import reviews as rv
+    from monitoring import _panel_url
+    with app.app_context():
+        for intg in Integration.query.filter_by(platform="trendyolgo", is_active=True).all():
+            if not (intg.tgo_supplier_id and intg.tgo_store_id and intg.tgo_api_key and intg.tgo_api_secret):
+                continue
+            try:
+                from models import PlatformReview
+                first_sync = not PlatformReview.query.filter_by(user_id=intg.user_id, platform="trendyolgo").first()
+                new = rv.sync_trendyol(intg)
+                low = [r for r in new if rv.is_low(r) and not r.notified_at]
+                if low and first_sync:
+                    # İlk senkronda geçmiş yorumlar için toplu bildirim gönderme.
+                    for r in low:
+                        r.notified_at = datetime.utcnow()
+                    db.session.commit()
+                elif low:
+                    user = db.session.get(User, intg.user_id)
+                    send_to_user(user, rv.low_score_text(low, _panel_url("/panel/yorumlar?goster=dusuk")),
+                                 source="yorum")
+                    now = datetime.utcnow()
+                    for r in low:
+                        r.notified_at = now
+                    db.session.commit()
+            except Exception as e:
+                db.session.rollback()
+                print(f"[YORUM] senkron hatası user={intg.user_id}: {e}")
+
+
 def send_weekly_reports(app):
     """Her Pazartesi 08:00 — önceki 7 gün (Pzt-Paz)."""
     with app.app_context():
@@ -1088,6 +1119,9 @@ def start_scheduler(app):
     scheduler.add_job(branches.send_daily_summaries, "cron", hour=23, minute=50,
                       args=[app], id="branch_daily_summary", replace_existing=True)
 
+    # Trendyol yorumları — 30 dakikada bir
+    scheduler.add_job(sync_reviews, "interval", minutes=30,
+                      args=[app], id="sync_reviews", replace_existing=True)
     # Platform fiyat farkı — her sabah 09:40 (yalnız değişiklik varsa mesaj)
     scheduler.add_job(send_price_diff_alerts, "cron", hour=9, minute=40,
                       args=[app], id="price_diff_alerts", replace_existing=True)

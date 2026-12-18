@@ -1,0 +1,59 @@
+{% extends "dashboard/_layout.html" %}
+{% block title %}Yorumlar · SiparişGeldi{% endblock %}
+{% block panel %}
+{% from "_icons.html" import icon %}
+<div class="page-head">
+  <div>
+    <h1>Yorumlar</h1>
+    <p class="muted" style="margin:0">Trendyol yorumları tek yerde. Hazır taslağı düzenleyip tek tıkla cevaplayın; düşük puanlı yorumlarda telefonunuza bildirim gelir.{% if average %} · Ortalama <b>{{ '%.2f'|format(average) }}★</b>{% endif %}</p>
+  </div>
+  {% if connected %}
+  <form method="post" class="inline">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="sync"><input type="hidden" name="goster" value="{{ view }}">
+    <button class="btn btn-ghost" type="submit">{{ icon('refresh', 16) }}Şimdi yenile</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if not connected %}
+<div class="card"><p style="margin:0">Yorumları görmek için <a href="{{ url_for('dashboard.trendyolgo_setup') }}">Trendyol Go entegrasyonunu</a> bağlayın. Yemeksepeti ve Migros yorum servisi sunmadığı için şimdilik yalnızca Trendyol yorumları gelir.</p></div>
+{% endif %}
+
+<nav class="status-tabs" aria-label="Görünüm">
+  {% set tabs = [('cevapsiz', 'Cevap bekleyen', counts.cevapsiz), ('dusuk', 'Düşük puan (≤3)', counts.dusuk), ('tumu', 'Tümü', counts.tumu)] %}
+  {% for key, label, count in tabs %}
+  <a href="{{ url_for('dashboard.reviews_page', goster=key) }}" class="status-tab {{ 'active' if view == key }} {{ 'is-hot' if key != 'tumu' and count }}"><span>{{ label }}</span><b>{{ count }}</b></a>
+  {% endfor %}
+</nav>
+
+{% if rows %}
+<div class="review-list">
+  {% for r in rows %}
+  <article class="card review {{ 'review-low' if r.rating is not none and r.rating <= 3 }}">
+    <header class="review-head">
+      <span class="review-score">{{ '%.1f'|format(r.rating) if r.rating is not none else '–' }}★</span>
+      <span class="muted">Lezzet {{ '%.0f'|format(r.flavor_score) if r.flavor_score is not none else '–' }} · Servis {{ '%.0f'|format(r.service_score) if r.service_score is not none else '–' }} · Teslimat {{ '%.0f'|format(r.delivery_score) if r.delivery_score is not none else '–' }}</span>
+      <span class="muted review-date">{{ (r.reviewed_at|yerel).strftime('%d.%m.%Y %H:%M') if r.reviewed_at else '' }}{% if r.order_number %} · #{{ r.order_number }}{% endif %}</span>
+    </header>
+    {% if r.products %}<div class="review-products">{{ r.products }}</div>{% endif %}
+    <p class="review-comment">{{ r.comment or 'Yorum yazılmamış, yalnızca puan verilmiş.' }}</p>
+    {% if r.answer_status in ('APPROVED', 'WAITING_FOR_APPROVE') %}
+    <div class="review-answer"><b>{{ 'Cevabınız yayında' if r.answer_status == 'APPROVED' else 'Cevabınız Trendyol onayında' }}:</b> {{ r.answer_text }}</div>
+    {% elif r.comment %}
+    {% if r.answer_status == 'REJECTED' %}<div class="review-answer review-rejected"><b>Önceki cevap reddedildi{% if r.answer_reject_reason %} ({{ r.answer_reject_reason }}){% endif %}.</b> Yeni bir cevap yazabilirsiniz.</div>{% endif %}
+    <form method="post" class="review-form" onsubmit="this.querySelector('button').disabled=true;">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="answer"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="goster" value="{{ view }}">
+      <label class="muted" for="ans-{{ r.id }}">Cevap taslağı (düzenleyebilirsiniz)</label>
+      <textarea id="ans-{{ r.id }}" name="text" rows="3" maxlength="500">{{ drafts.get(r.id, '') }}</textarea>
+      <button class="btn btn-primary btn-sm" type="submit">{{ icon('check', 15) }}Cevabı gönder</button>
+    </form>
+    {% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state"><strong>{{ 'Cevap bekleyen yorum yok' if view == 'cevapsiz' else 'Yorum bulunamadı' }}</strong><p class="muted">Yorumlar 30 dakikada bir otomatik çekilir.</p></div>
+{% endif %}
+{% endblock %}

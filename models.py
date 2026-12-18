@@ -812,3 +812,28 @@ class BranchLink(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     accepted_at = db.Column(db.DateTime)
     __table_args__ = (db.UniqueConstraint("group_id", "email", name="uq_branch_group_email"),)
+
+
+class PlatformReview(db.Model):
+    """Platformdan çekilen müşteri değerlendirmesi/yorumu (şimdilik Trendyol Go Yemek)."""
+    __tablename__ = "platform_reviews"
+    __table_args__ = (db.UniqueConstraint("user_id", "platform", "review_id", name="uq_platform_review"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    platform = db.Column(db.String(30), nullable=False, default="trendyolgo")
+    review_id = db.Column(db.String(80), nullable=False)
+    order_number = db.Column(db.String(40))
+    rating = db.Column(db.Float)
+    flavor_score = db.Column(db.Float)
+    service_score = db.Column(db.Float)
+    delivery_score = db.Column(db.Float)
+    comment = db.Column(db.Text)
+    products = db.Column(db.String(500))
+    reviewed_at = db.Column(db.DateTime, index=True)
+    answer_text = db.Column(db.Text)
+    answer_status = db.Column(db.String(30))          # WAITING_FOR_APPROVE | APPROVED | REJECTED
+    answer_reject_reason = db.Column(db.String(120))
+    answered_at = db.Column(db.DateTime)
+    notified_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)

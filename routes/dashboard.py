@@ -4286,6 +4286,73 @@ def _price_compare_rows(user_id):
     return rows, sources, errors
 
 
+def _review_error_text(e) -> str:
+    status = getattr(getattr(e, "response", None), "status_code", None)
+    if status == 403:
+        return ("Trendyol bu restoran için yorum servisine izin vermiyor (Uber Eats geçişindeki restoranlarda kapalı). "
+                "Yorumları şimdilik Trendyol panelinden cevaplayın.")
+    return f"Trendyol yorum servisi yanıt vermedi: {e}"
+
+
+@dashboard_bp.route("/yorumlar", methods=["GET", "POST"])
+@login_required
+def reviews_page():
+    """Trendyol Go Yemek yorumları: düşük puanlılar ve cevapsızlar öne, taslak cevapla tek tık gönderim."""
+    import reviews as rv
+    from models import PlatformReview
+    view = request.values.get("goster", "cevapsiz")
+    intg = _tgo_menu_integration(current_user.id)
+    if request.method == "POST":
+        action = request.form.get("action")
+        if not intg:
+            flash("Önce Trendyol Go entegrasyonunu bağlayın.", "warning")
+        elif action == "sync":
+            try:
+                new = rv.sync_trendyol(intg)
+                flash(f"Yorumlar güncellendi · {len(new)} yeni yorum.", "success")
+            except Exception as e:
+                db.session.rollback()
+                flash(_review_error_text(e), "warning")
+        elif action == "answer":
+            review = PlatformReview.query.filter_by(id=request.form.get("id", type=int), user_id=current_user.id).first()
+            text = (request.form.get("text") or "").strip()
+            if not review or not text:
+                flash("Cevap metni boş olamaz.", "warning")
+            elif review.answer_status in ("APPROVED", "WAITING_FOR_APPROVE"):
+                flash("Bu yoruma zaten cevap verilmiş.", "info")
+            else:
+                try:
+                    tgo.answer_review(intg.tgo_supplier_id, intg.tgo_store_id, intg.tgo_api_key, intg.tgo_api_secret,
+                                      review.review_id, text[:500])
+                    review.answer_text = text[:500]
+                    review.answer_status = "WAITING_FOR_APPROVE"
+                    review.answer_reject_reason = None
+                    review.answered_at = datetime.utcnow()
+                    db.session.commit()
+                    flash("Cevap gönderildi; Trendyol onayından sonra yayınlanır.", "success")
+                except Exception as e:
+                    db.session.rollback()
+                    flash(_review_error_text(e), "warning")
+        return redirect(url_for("dashboard.reviews_page", goster=view))
+
+    base = PlatformReview.query.filter_by(user_id=current_user.id)
+    all_rows = base.order_by(PlatformReview.reviewed_at.desc().nullslast()).limit(300).all()
+    unanswered = [r for r in all_rows if r.comment and r.answer_status not in ("APPROVED", "WAITING_FOR_APPROVE")]
+    low = [r for r in all_rows if rv.is_low(r)]
+    shown = {"cevapsiz": unanswered, "dusuk": low}.get(view, all_rows)
+    rated = [r.rating for r in all_rows if r.rating is not None]
+    return render_template(
+        "dashboard/reviews.html",
+        rows=shown,
+        drafts={r.id: rv.draft_answer(r, current_user) for r in shown
+                if r.answer_status not in ("APPROVED", "WAITING_FOR_APPROVE")},
+        counts={"cevapsiz": len(unanswered), "dusuk": len(low), "tumu": len(all_rows)},
+        average=(sum(rated) / len(rated)) if rated else None,
+        view=view,
+        connected=bool(intg),
+    )
+
+
 @dashboard_bp.route("/fiyat-karsilastirma")
 @login_required
 def price_compare():

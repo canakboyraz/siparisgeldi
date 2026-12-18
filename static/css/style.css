@@ -2199,3 +2199,16 @@ span.pm-link{padding-right:.7rem}
 .price-compare .pc-strike{text-decoration:line-through;color:#9ca3af}
 .price-compare tr.pc-kapali td{opacity:.6}
 .pc-error{border-color:#fcd34d;background:#fffbeb;color:#92400e}
+.review-list{display:flex;flex-direction:column;gap:.75rem}
+.review-head{display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center}
+.review-score{font-size:1.15rem;font-weight:800;color:#15803d}
+.review-low .review-score{color:#b91c1c}
+.review-low{border-left:4px solid #ef4444}
+.review-date{margin-left:auto}
+.review-products{font-size:.88rem;color:var(--muted,#6b7280);margin-top:.35rem}
+.review-comment{margin:.5rem 0;font-size:1rem}
+.review-answer{background:#f0fdf4;border-radius:8px;padding:.5rem .75rem;font-size:.92rem}
+.review-rejected{background:#fef2f2}
+.review-form{display:flex;flex-direction:column;gap:.4rem;margin-top:.5rem}
+.review-form textarea{width:100%;font:inherit;padding:.5rem;border:1px solid var(--line,#e5e7eb);border-radius:8px}
+.review-form .btn{align-self:flex-start}
