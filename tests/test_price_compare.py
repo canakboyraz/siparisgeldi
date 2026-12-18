@@ -135,3 +135,14 @@ class FreshnessAndMigrosParseTest(unittest.TestCase):
         self.assertEqual(_menu_price({"salePrice": "180,5"}, ("price", "salePrice")), 180.5)
         self.assertEqual(_menu_price({"unitPrice": 150}, ("price", "unitPrice")), 150.0)
         self.assertIsNone(_menu_price({"price": None}, ("price",)))
+
+
+class MigrosPennyTest(unittest.TestCase):
+    def test_pennies_normalized(self):
+        from integrations.migros import _normalize_pennies
+        rows = [{"price": 15000.0, "list_price": 17000.0}, {"price": 22000.0, "list_price": 22000.0}]
+        _normalize_pennies(rows)
+        self.assertEqual((rows[0]["price"], rows[0]["list_price"]), (150.0, 170.0))
+        tl = [{"price": 150.0, "list_price": 170.0}, {"price": 220.0, "list_price": None}]
+        _normalize_pennies(tl)
+        self.assertEqual(tl[0]["price"], 150.0)
