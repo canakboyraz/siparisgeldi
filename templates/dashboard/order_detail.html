@@ -300,4 +300,7 @@
 {% if current_user.receipt_footer %}
 <div class="receipt-footer">{{ current_user.receipt_footer }}</div>
 {% endif %}
+{% if request.args.get('yazdir') == '1' %}
+<script>window.addEventListener("load", function () { window.setTimeout(function () { window.print(); }, 300); });</script>
+{% endif %}
 {% endblock %}

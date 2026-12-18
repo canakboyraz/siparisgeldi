@@ -64,3 +64,21 @@ class OrderPopupTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ActiveOrdersPrintTest(OrderPopupTest):
+    def test_active_ticket_has_one_click_print_button(self):
+        o = self.add("p1", "Picking")
+        html = self.client.get("/panel/aktif-siparisler").get_data(as_text=True)
+        self.assertIn('class="btn btn-ghost btn-sm ticket-print"', html)
+        self.assertIn(f'data-print-url="/panel/siparis/{o.id}?yazdir=1"', html)
+        self.assertIn('id="ticket-board"', html)
+        self.assertIn("refreshBoard", html)
+
+    def test_detail_prints_itself_only_when_asked(self):
+        o = self.add("p2", "Picking")
+        plain = self.client.get(f"/panel/siparis/{o.id}").get_data(as_text=True)
+        auto = self.client.get(f"/panel/siparis/{o.id}?yazdir=1").get_data(as_text=True)
+        self.assertNotIn("window.print(); }, 300", plain)
+        self.assertIn("window.print(); }, 300", auto)
+        self.assertIn("window.self !== window.top", auto)
