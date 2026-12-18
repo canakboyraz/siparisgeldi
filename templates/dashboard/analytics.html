@@ -278,4 +278,31 @@
     {% endfor %}
   </div>
 </div>
+<div class="card heatmap-card">
+  <div class="card-title">Gün ve saate göre sipariş haritası</div>
+  <div class="muted analytics-caption">Koyu kutular en yoğun saatler. Kutunun üstüne gelince sipariş sayısı, ciro ve haftalık ortalama görünür. Platform seçerek tek bir platformun haritasına bakabilirsiniz.</div>
+  {% set hm = summary.heatmap %}
+  {% if hm.best %}
+  <div class="heatmap-facts">
+    <span><b>En yoğun:</b> {{ hm.best.day }} {{ '%02d'|format(hm.best.hour) }}:00 ({{ hm.best.count }} sipariş)</span>
+    <span><b>11:00 öncesi:</b> {{ hm.morning_count }} sipariş · {{ '%.0f'|format(hm.morning_share) }}% · {{ '%.0f'|format(hm.morning_total) }} ₺</span>
+  </div>
+  {% endif %}
+  <div class="heatmap-scroll">
+    <table class="heatmap">
+      <thead><tr><th></th>{% for h in hm.hours %}<th>{{ '%02d'|format(h) }}</th>{% endfor %}<th>Top.</th></tr></thead>
+      <tbody>
+        {% for row in hm.rows %}
+        <tr>
+          <th>{{ row.short }}</th>
+          {% for c in row.cells %}
+          <td class="hm-{{ c.level }}" title="{{ row.name }} {{ '%02d'|format(c.hour) }}:00 · {{ c.count }} sipariş · {{ '%.0f'|format(c.total) }} ₺ · haftada ort. {{ '%.1f'|format(c.per_week) }}">{{ c.count or '' }}</td>
+          {% endfor %}
+          <td class="hm-sum">{{ row.count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}
