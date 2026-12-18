@@ -2228,7 +2228,7 @@ span.pm-link{padding-right:.7rem}
 .av-b.off{border-color:#f0a99c;background:#fdf0ed;color:#b42318}
 .av-logo{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-style:normal;font-size:.62rem;font-weight:800;color:#fff;letter-spacing:-.02em;flex-shrink:0}
 .av-tgo .av-logo{background:#f27a1a}
-.av-mig .av-logo{background:#ff7a00;background:linear-gradient(135deg,#ff9f1c,#f26b00)}
+.av-mig .av-logo{background:#ffc20e;color:#3b2a00}
 .av-qr .av-logo{background:#1e5b47}
 .av-qr .av-logo svg{stroke:#fff}
 .av-b.off .av-logo{filter:grayscale(1);opacity:.55}
