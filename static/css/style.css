@@ -2223,3 +2223,14 @@ span.pm-link{padding-right:.7rem}
 .tos-card ul{margin:0;padding-left:1rem;font-size:.92rem}
 .tos-note{margin:0;padding:.4rem .55rem;background:#fef9c3;border-radius:8px;font-weight:600}
 .tos-card form{margin:0}
+/* Ürün aç/kapat: platform amblemli durum rozetleri */
+.av-b{display:inline-flex;align-items:center;gap:.35rem;font-size:.78rem;font-weight:700;padding:.18rem .55rem .18rem .2rem;border-radius:999px;border:1.5px solid #86c5a4;background:#eef8f2;color:#166534}
+.av-b.off{border-color:#f0a99c;background:#fdf0ed;color:#b42318}
+.av-logo{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-style:normal;font-size:.62rem;font-weight:800;color:#fff;letter-spacing:-.02em;flex-shrink:0}
+.av-tgo .av-logo{background:#f27a1a}
+.av-mig .av-logo{background:#ff7a00;background:linear-gradient(135deg,#ff9f1c,#f26b00)}
+.av-qr .av-logo{background:#1e5b47}
+.av-qr .av-logo svg{stroke:#fff}
+.av-b.off .av-logo{filter:grayscale(1);opacity:.55}
+.av-legend{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;font-size:.82rem;margin:0 0 .5rem}
+.av-legend .av-b{padding-right:.6rem}
