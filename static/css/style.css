@@ -2178,3 +2178,4 @@ span.pm-link{padding-right:.7rem}
 .br-status.active{background:#e4f1ea;color:#1e5b47}
 .br-links form:last-child{margin-left:auto}
 .pm-price{color:#6b746f;font-weight:600;white-space:nowrap}
+.ticket-print.is-printed{color:var(--muted,#6b7280)}

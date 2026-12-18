@@ -6,7 +6,7 @@
 <div class="page-head">
   <div>
     <h1>Aktif siparişler</h1>
-    <p class="muted page-sub">{{ orders.total }} sipariş{% if filtered_total %} · toplam {{ tl_amount(filtered_total) }}{% endif %}</p>
+    <p class="muted page-sub" id="active-orders-sub">{{ orders.total }} sipariş{% if filtered_total %} · toplam {{ tl_amount(filtered_total) }}{% endif %}</p>
   </div>
   <div class="inline">
     <button class="icon-btn order-sound-toggle" id="order-sound-toggle" type="button" aria-pressed="false" title="Yeni sipariş sesi">
@@ -16,7 +16,7 @@
   </div>
 </div>
 
-<nav class="status-tabs" aria-label="Durum">
+<nav class="status-tabs" id="status-tabs" aria-label="Durum">
   {% set tabs = [('aktif','Aktif',counts.active,''),('bekleyen','Kabul bekleyen',counts.pending,''),('geciken','2 dk+ bekleyen',counts.warning,'hot'),('sorunlu','İptal / sorunlu',counts.problem,''),('iptal','İptal',counts.cancelled,''),('iade','İade',counts.refunded,'')] %}
   {% for key, label, count, tone in tabs %}
   <a href="{{ url_for('dashboard.active_orders', durum=key, **fargs) }}" class="status-tab {{ 'active' if filters.durum == key }} {{ 'is-hot' if tone == 'hot' and count }}" {% if filters.durum == key %}aria-current="page"{% endif %}>
@@ -60,7 +60,7 @@
   </form>
 </details>
 
-<section class="ticket-board">
+<section class="ticket-board" id="ticket-board">
   {% if filters.durum == 'aktif' and rows %}
   <div class="ticket-board-head">
     <form method="post" action="{{ url_for('dashboard.clear_active_orders') }}" onsubmit="return confirm('Aktif siparişler bu ekrandan kaldırılacak. Sipariş geçmişi ve raporlar korunur. Devam edilsin mi?');">
@@ -91,6 +91,7 @@
         <strong class="ticket-total">{{ tl_amount(o.total_price or 0) }}</strong>
         <div class="ticket-actions">
           <a class="btn btn-ghost btn-sm" href="{{ url_for('dashboard.order_detail', order_id=o.id) }}">Detay</a>
+          <button class="btn btn-ghost btn-sm ticket-print" type="button" data-order-id="{{ o.id }}" data-print-url="{{ url_for('dashboard.order_detail', order_id=o.id, yazdir=1) }}">{{ icon('receipt', 15) }}<span>Fiş yazdır</span></button>
           {% if row.quick_action %}
           <form method="post" action="{{ url_for(row.quick_action.endpoint, order_id=o.id) }}" onsubmit="this.querySelector('button').disabled=true;">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
@@ -262,6 +263,7 @@
         if (Array.isArray(data.orders) && data.orders.length) {
           queue = queue.concat(data.orders);
           if (backdrop.hidden) showNextAlert();
+          refreshBoard();
         }
       } catch (error) {
         // Geçici ağ hatasında bir sonraki yoklama devam eder.
@@ -269,6 +271,74 @@
         polling = false;
       }
     }
+
+    // --- Tek tıkla fiş yazdırma: sipariş detayını gizli bir çerçevede açar, o sayfa kendini yazdırır.
+    var printFrame = null;
+    var printedKey = "sg_printed_orders";
+    function printedIds() {
+      try { return JSON.parse(window.localStorage.getItem(printedKey) || "[]"); } catch (e) { return []; }
+    }
+    function markPrinted(id) {
+      try {
+        var ids = printedIds().filter(function (x) { return x !== id; });
+        ids.push(id);
+        window.localStorage.setItem(printedKey, JSON.stringify(ids.slice(-300)));
+      } catch (e) {}
+    }
+    function decoratePrinted() {
+      var ids = printedIds();
+      document.querySelectorAll(".ticket-print").forEach(function (button) {
+        var done = ids.indexOf(button.getAttribute("data-order-id")) !== -1;
+        button.classList.toggle("is-printed", done);
+        var label = button.querySelector("span");
+        if (label) label.textContent = done ? "Tekrar yazdır" : "Fiş yazdır";
+      });
+    }
+    function printOrder(button) {
+      var url = button.getAttribute("data-print-url");
+      if (!url) return;
+      if (printFrame) printFrame.remove();
+      printFrame = document.createElement("iframe");
+      printFrame.setAttribute("aria-hidden", "true");
+      printFrame.tabIndex = -1;
+      printFrame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+      printFrame.src = url;
+      document.body.appendChild(printFrame);
+      markPrinted(button.getAttribute("data-order-id"));
+      decoratePrinted();
+    }
+    document.addEventListener("click", function (event) {
+      var button = event.target.closest ? event.target.closest(".ticket-print") : null;
+      if (!button) return;
+      event.preventDefault();
+      printOrder(button);
+    });
+
+    // --- Ekranı elle yenilemeye gerek kalmadan listeyi tazele.
+    var refreshing = false;
+    var pageBusyUntil = 0;
+    document.addEventListener("submit", function () { pageBusyUntil = Date.now() + 8000; }, true);
+    async function refreshBoard() {
+      if (refreshing || document.hidden || Date.now() < pageBusyUntil) return;
+      refreshing = true;
+      try {
+        var response = await fetch(window.location.href, {credentials: "same-origin", cache: "no-store", headers: {"Accept": "text/html"}});
+        if (!response.ok || response.redirected) return;
+        var doc = new DOMParser().parseFromString(await response.text(), "text/html");
+        ["ticket-board", "status-tabs", "active-orders-sub"].forEach(function (id) {
+          var fresh = doc.getElementById(id);
+          var current = document.getElementById(id);
+          if (fresh && current && fresh.innerHTML !== current.innerHTML) current.innerHTML = fresh.innerHTML;
+        });
+        decoratePrinted();
+      } catch (error) {
+        // Ağ hatasında bir sonraki turda tekrar dener.
+      } finally {
+        refreshing = false;
+      }
+    }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) refreshBoard(); });
+    decoratePrinted();
 
     updateSoundButton();
     if (soundButton) {
@@ -289,6 +359,7 @@
 
     window.setTimeout(checkForNewOrders, 5000);
     window.setInterval(checkForNewOrders, 15000);
+    window.setInterval(refreshBoard, 20000);
   })();
 </script>
 {% endblock %}
