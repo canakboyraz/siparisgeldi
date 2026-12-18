@@ -12,16 +12,25 @@
 </div>
 
 <div class="qi-top">
-  <form method="post" action="{{ url_for('menu.settings') }}" class="card qi-settings">
+  <form method="post" action="{{ url_for('menu.settings') }}" class="card qi-settings" enctype="multipart/form-data">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="card-title">Menü ayarları</div>
     <div class="field"><label for="qi-title">İşletme adı</label><input id="qi-title" type="text" name="title" maxlength="80" value="{{ setting.title or '' }}"></div>
+    <div class="field qi-logo-field"><label for="qi-logo">Logo (isteğe bağlı)</label>
+      <div class="qi-logo-row">
+        {% if setting.logo_image_id %}<img class="qi-logo-prev" src="{{ url_for('menu_public.image', image_id=setting.logo_image_id) }}" alt="Logo">{% endif %}
+        <input id="qi-logo" type="file" name="logo" accept="image/jpeg,image/png,image/webp">
+        {% if setting.logo_image_id %}<label class="qi-logo-rm"><input type="checkbox" name="logo_remove" value="1"> Logoyu kaldır</label>{% endif %}
+      </div>
+      <small class="hint">Menünün en üstünde baş harf yerine görünür. Kare bir görsel en iyisi.</small></div>
     <div class="field"><label for="qi-welcome">Karşılama yazısı (isteğe bağlı)</label><input id="qi-welcome" type="text" name="welcome" maxlength="200" value="{{ setting.welcome or '' }}" placeholder="ör. Hoş geldin! Siparişin masana gelir."></div>
     <input type="hidden" name="has_flags" value="1">
     <label class="qf-toggle"><input type="checkbox" name="ordering_open" value="1" {% if setting.ordering_open %}checked{% endif %}>
       <span><b>Masadan sipariş</b><small>Müşteri QR menüden sipariş verebilir. Kapalıysa menü sadece görüntülenir.</small></span></label>
     <label class="qf-toggle"><input type="checkbox" name="calls_open" value="1" {% if setting.calls_open is not false %}checked{% endif %}>
       <span><b>"Garson çağır" düğmesi</b><small>Menünün en üstünde görünür; basınca panelde sesli uyarı çıkar. Self servis çalışıyorsan kapat.</small></span></label>
+    <label class="qf-toggle"><input type="checkbox" name="suggest_on" value="1" {% if setting.suggest_on is not false %}checked{% endif %}>
+      <span><b>"Yanına ne iyi gider?" önerisi</b><small>Sepette içecek var ama tatlı/yiyecek yoksa en çok satan tatlılardan birkaçı tek dokunuşla eklenebilir olarak gösterilir.</small></span></label>
     <label class="qf-toggle"><input type="checkbox" name="hide_sold_out" value="1" {% if setting.hide_sold_out %}checked{% endif %}>
       <span><b>Tükenenleri gizle</b><small>"Tükendi" işaretli ürünler müşterinin menüsünde hiç görünmez. Kapalıysa "Tükendi" yazısıyla görünür.</small></span></label>
     <div class="field" style="margin-top:.8rem"><label for="qi-phone">Telefon (isteğe bağlı)</label>

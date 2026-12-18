@@ -109,6 +109,25 @@ def order_claim_url(program, order) -> str:
     return url_for("loyalty_public.order_claim", token=program.token, claim=claim, _external=True)
 
 
+def table_claim_url(program, table_order) -> str:
+    """Masa siparişinin durum sayfasındaki tek kullanımlık damga adresi."""
+    claim = _claim_serializer().dumps({"p": program.id, "t": table_order.id})
+    return url_for("loyalty_public.order_claim", token=program.token, claim=claim, _external=True)
+
+
+class TableClaim:
+    """Masa siparişini damga kuralları için siparişe benzetir. Damga kaydında paket
+    siparişleriyle karışmasın diye kimlik eksi işaretli tutulur."""
+    is_table = True
+
+    def __init__(self, table_order):
+        self.table_order = table_order
+        self.id = -table_order.id
+        self.user_id = table_order.user_id
+        self.created_at = table_order.created_at
+        self.status = table_order.status
+
+
 def _claim_order(program, claim):
     try:
         data = _claim_serializer().loads(claim)
@@ -116,6 +135,10 @@ def _claim_order(program, claim):
         return None
     if not isinstance(data, dict) or data.get("p") != program.id:
         return None
+    if isinstance(data.get("t"), int):
+        from models import TableOrder
+        t = db.session.get(TableOrder, data["t"])
+        return TableClaim(t) if t else None
     from models import Order
     return db.session.get(Order, data.get("o")) if isinstance(data.get("o"), int) else None
 
