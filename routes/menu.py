@@ -51,10 +51,15 @@ def public_menu(code):
     owner = _owner(setting)
     groups = menu.categories(owner, public=True)
     image_url = lambda image_id: url_for("menu_public.image", image_id=image_id)   # noqa: E731
+    raw_groups = groups
     groups, data, card = menu.public_payload(groups, image_url, hide_sold_out=bool(setting.hide_sold_out))
+    can_order = bool(table and setting.ordering_open)
+    suggest = (menu.suggestion_ids(owner.id, raw_groups)
+               if can_order and setting.suggest_on is not False else [])
     response = make_response(render_template(
         "menu/public.html", setting=setting, owner=owner, table=table, groups=groups, data=data, card=card,
-        can_order=bool(table and setting.ordering_open), can_call=bool(table and setting.calls_open is not False),
+        suggest=suggest,
+        can_order=can_order, can_call=bool(table and setting.calls_open is not False),
         contact=menu.contact_links(setting), tl=menu.tl))
     if table and not request.cookies.get(DEVICE_COOKIE):
         response.set_cookie(DEVICE_COOKIE, secrets.token_hex(12), max_age=365 * 24 * 3600, httponly=True,
@@ -90,7 +95,12 @@ def order_status(code, key):
                             "text": menu.CUSTOMER_STATUS[order.status]})
         response.headers["Cache-Control"] = "no-store"
         return response
+    from models import LoyaltyProgram
+    from routes.loyalty import table_claim_url
+    program = LoyaltyProgram.query.filter_by(user_id=setting.user_id, is_active=True).first()
+    stamp_url = table_claim_url(program, order) if program and order.status != "cancelled" else None
     return render_template("menu/status.html", setting=setting, owner=_owner(setting), table=table, order=order,
+                           stamp_url=stamp_url, program=program,
                            can_call=bool(table and setting.calls_open is not False),
                            code=code, tl=menu.tl, status_text=menu.CUSTOMER_STATUS[order.status],
                            status_label=menu.CUSTOMER_LABEL[order.status])
@@ -545,6 +555,21 @@ def settings():
             setting.ordering_open = request.form.get("ordering_open") == "1"
             setting.calls_open = request.form.get("calls_open") == "1"
             setting.hide_sold_out = request.form.get("hide_sold_out") == "1"
+            setting.suggest_on = request.form.get("suggest_on") == "1"
+        upload = request.files.get("logo")
+        if upload and upload.filename:
+            try:
+                image = menu.save_image(current_user, upload.stream)
+            except ValueError as exc:
+                db.session.rollback()
+                flash(str(exc), "danger")
+                return redirect(url_for("menu.items"))
+            if setting.logo_image_id:
+                menu.delete_image(setting.logo_image_id)
+            setting.logo_image_id = image.id
+        elif request.form.get("logo_remove") == "1" and setting.logo_image_id:
+            menu.delete_image(setting.logo_image_id)
+            setting.logo_image_id = None
         if "contact_phone" in request.form:
             raw = (request.form.get("contact_phone") or "").strip()
             phone = menu.normalize_phone(raw)

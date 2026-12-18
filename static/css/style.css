@@ -2234,3 +2234,16 @@ span.pm-link{padding-right:.7rem}
 .av-b.off .av-logo{filter:grayscale(1);opacity:.55}
 .av-legend{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;font-size:.82rem;margin:0 0 .5rem}
 .av-legend .av-b{padding-right:.6rem}
+.qm-logo-img{object-fit:cover;padding:0;background:#fff}
+.qm-suggest{margin:.4rem 0 .6rem}
+.qm-suggest-row{display:flex;gap:.5rem;overflow-x:auto;padding-bottom:.2rem}
+.qm-suggest-item{display:flex;align-items:center;gap:.5rem;flex:0 0 auto;border:1px solid #e5e1d8;background:#fff;border-radius:14px;padding:.35rem .7rem .35rem .35rem;text-align:left;cursor:pointer;font:inherit}
+.qm-suggest-item img{width:42px;height:42px;border-radius:10px;object-fit:cover}
+.qm-suggest-item b{display:block;font-size:.9rem}
+.qm-suggest-item small{color:var(--qm-accent,#1E5B47);font-weight:700}
+.qs-stamp{display:grid;grid-template-columns:auto 1fr;gap:.4rem .75rem;align-items:center}
+.qs-stamp .qm-primary{grid-column:1/-1;text-align:center;text-decoration:none}
+.qs-stamp-icon{font-size:1.8rem}
+.qi-logo-row{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.qi-logo-prev{width:44px;height:44px;border-radius:12px;object-fit:cover;border:1px solid #e5e7eb}
+.qi-logo-rm{font-size:.85rem;display:inline-flex;gap:.3rem;align-items:center}

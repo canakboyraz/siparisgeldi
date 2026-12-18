@@ -154,6 +154,17 @@ def card_state(program, customer) -> dict:
 
 def order_claim_problem(program, order, now=None):
     """Paket fişindeki QR bu sipariş için kullanılabilir mi? Sorun yoksa None, varsa müşteriye gösterilecek metin."""
+    if getattr(order, "is_table", False):
+        if not program.is_active:
+            return "Damga kartı şu an kapalı."
+        if order.user_id != program.user_id:
+            return "Bu sipariş tanınmadı."
+        if order.status == "cancelled":
+            return "İptal edilen siparişlerde damga verilmez."
+        days = max(1, program.order_claim_days or 3)
+        if order.created_at and (now or datetime.utcnow()) - order.created_at > timedelta(days=days):
+            return f"Bu siparişin damga süresi dolmuş ({days} gün)."
+        return None
     if not program.is_active or not program.order_stamps_enabled:
         return "Paket damgası şu an kapalı."
     if not order or order.user_id != program.user_id:

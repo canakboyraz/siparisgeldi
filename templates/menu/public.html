@@ -3,12 +3,12 @@
 {% block head %}<meta name="robots" content="noindex"><meta name="theme-color" content="{{ setting.accent or '#1E5B47' }}">
 <style>:root{--qm-accent:{{ setting.accent or '#1E5B47' }}}</style>{% endblock %}
 {% block body %}
-<div class="qm" id="qm" data-can-order="{{ '1' if can_order else '0' }}"
+<div class="qm" id="qm" data-suggest="{{ suggest|join(',') }}" data-can-order="{{ '1' if can_order else '0' }}"
      data-order-url="{{ url_for('menu_public.place_order', code=table.code) if table else '' }}"
      data-cart-key="sepet:{{ table.code if table else setting.token }}" data-csrf="{{ csrf_token() }}">
   <header class="qm-hero">
     <div class="qm-hero-top">
-      <div class="qm-logo" aria-hidden="true">{{ (setting.title or owner.name or 'M')[:1]|upper }}</div>
+      {% if setting.logo_image_id %}<img class="qm-logo qm-logo-img" src="{{ url_for('menu_public.image', image_id=setting.logo_image_id) }}" alt="">{% else %}<div class="qm-logo" aria-hidden="true">{{ (setting.title or owner.name or 'M')[:1]|upper }}</div>{% endif %}
       {% if table %}<span class="qm-table">{{ table.name }}</span>{% endif %}
     </div>
     <h1>{{ setting.title or owner.name }}</h1>
@@ -92,6 +92,10 @@
     <button class="qm-close" type="button" data-close aria-label="Kapat">×</button>
     <h2 id="qm-cart-title">Siparişin · {{ table.name }}</h2>
     <ul class="qm-lines" id="qm-lines"></ul>
+    <div class="qm-suggest" id="qm-suggest" hidden>
+      <p class="qm-label">Yanına ne iyi gider?</p>
+      <div class="qm-suggest-row" id="qm-suggest-row"></div>
+    </div>
     <label class="qm-label" for="qm-note">Sipariş notu</label>
     <textarea id="qm-note" maxlength="300" rows="3" placeholder="ör. Latte laktozsuz sütle, buzu az olsun"></textarea>
     <label class="qm-label" for="qm-name">Adın <span>(isteğe bağlı)</span></label>
@@ -147,7 +151,34 @@
       li.querySelector(".qm-qty b").textContent = e.qty; li.setAttribute("data-id", k); ul.appendChild(li);
     });
     if (t[0] === 0) closeSheet("qm-cart");
+    renderSuggest();
   }
+  // Sepette içecek var ama önerilen tatlı/yiyeceklerden yoksa, en çok satanlardan birkaçını göster
+  var suggestIds = (root.getAttribute("data-suggest") || "").split(",").filter(Boolean).map(Number)
+    .filter(function (id) { return items[id] && items[id].available; });
+  function renderSuggest() {
+    var box = document.getElementById("qm-suggest"); if (!box) return;
+    var inCart = {}; Object.keys(cart).forEach(function (k) { inCart[cart[k].id] = true; });
+    var hasSide = suggestIds.some(function (id) { return inCart[id]; });
+    var picks = suggestIds.filter(function (id) { return !inCart[id]; }).slice(0, 3);
+    box.hidden = hasSide || !picks.length || !Object.keys(cart).length;
+    if (box.hidden) return;
+    var row = document.getElementById("qm-suggest-row"); row.innerHTML = "";
+    picks.forEach(function (id) {
+      var it = items[id], b = document.createElement("button"); b.type = "button"; b.className = "qm-suggest-item";
+      b.setAttribute("data-suggest-id", id);
+      if (it.img) { var im = document.createElement("img"); im.src = it.img; im.alt = ""; b.appendChild(im); }
+      var tx = document.createElement("span"); tx.innerHTML = "<b></b><small></small>";
+      tx.querySelector("b").textContent = it.base || it.name; tx.querySelector("small").textContent = "+ " + tl(it.price);
+      b.appendChild(tx); row.appendChild(b);
+    });
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("[data-suggest-id]") : null; if (!b) return;
+    var id = +b.getAttribute("data-suggest-id"); vib();
+    if (hasOpts(id)) { closeSheet("qm-cart"); setTimeout(function () { openDetail(id); }, 230); return; }
+    change(keyOf(id, []), 1, id, []);
+  });
   function change(k, d, id, opts) {
     var e = cart[k] || { id: +(id || String(k).split("|")[0]), qty: 0, opts: opts || [] };
     e.qty = Math.max(0, Math.min(20, e.qty + d)); if (e.qty) cart[k] = e; else delete cart[k]; save(); render(); vib(); }

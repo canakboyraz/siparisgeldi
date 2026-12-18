@@ -7,6 +7,7 @@
 """
 import io
 import logging
+import re
 import secrets
 import threading
 from datetime import datetime, timedelta
@@ -229,6 +230,29 @@ def resolve_options(item, selected) -> tuple:
             names.append(choice["name"])
             norm.append((gi, ci))
     return extra, names, tuple(norm)
+
+
+SIDE_CATEGORY = re.compile(r"tatl|pasta|yiyecek|sandvi|kurabiye|kek|cookie|bowl|atıştır", re.I)
+
+
+def suggestion_ids(user_id, groups, limit=4, days=60):
+    """Sepette "Yanına ne iyi gider?" için tatlı/yiyecek önerileri: masa siparişlerinde en çok
+    satılanlar önce, satış yoksa kategorideki sıraya göre. Yalnız satışta olan ürünler."""
+    from sqlalchemy import func
+    side = [i for cat, items in groups if SIDE_CATEGORY.search(cat.name or "")
+            for i in items if i.is_available]
+    if not side:
+        return []
+    ids = {i.id for i in side}
+    since = datetime.utcnow() - timedelta(days=days)
+    sold = dict(db.session.query(TableOrderLine.item_id, func.sum(TableOrderLine.quantity))
+                .join(TableOrder, TableOrder.id == TableOrderLine.order_id)
+                .filter(TableOrder.user_id == user_id, TableOrder.created_at >= since,
+                        TableOrder.status != "cancelled", TableOrderLine.item_id.in_(ids))
+                .group_by(TableOrderLine.item_id).all())
+    order = {i.id: n for n, i in enumerate(side)}
+    side.sort(key=lambda i: (-(sold.get(i.id) or 0), order[i.id]))
+    return [i.id for i in side[:limit]]
 
 
 def categories(user, public=False):

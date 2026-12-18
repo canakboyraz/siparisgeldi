@@ -657,6 +657,8 @@ class MenuSetting(db.Model):
     contact_call = db.Column(db.Boolean, default=True)          # "Ara" düğmesi
     contact_wa = db.Column(db.Boolean, default=True)            # "WhatsApp" düğmesi
     staff_tg_token = db.Column(db.String(40), unique=True, index=True)  # personel Telegram bağlama linki
+    logo_image_id = db.Column(db.Integer)                       # menünün başındaki logo (MenuImage)
+    suggest_on = db.Column(db.Boolean, default=True)            # sepette "Yanına ne iyi gider?" önerisi
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 

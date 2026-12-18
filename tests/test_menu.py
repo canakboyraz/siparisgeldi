@@ -568,3 +568,66 @@ class MenuTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QrMenuImprovementsTest(MenuTest):
+    def _place(self, table, items, note=""):
+        token = self._csrf(self.guest, f"/m/{table.code}")
+        r = self.guest.post(f"/m/{table.code}/siparis", data=json.dumps({"items": items, "note": note}),
+                            headers={"X-CSRF-Token": token, "Content-Type": "application/json"})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        return r.get_json()
+
+    def test_suggestions_and_logo(self):
+        cat = self._build_menu()
+        self._post("/panel/menu/kategori", {"name": "Tatlılar"})
+        tatli = MenuCategory.query.filter_by(name="Tatlılar").one()
+        for name in ("Browni", "Cookie Pie"):
+            self._post("/panel/menu/urun/yeni", {"name": name, "price": "250", "category_id": str(tatli.id),
+                                                "is_active": "1", "is_available": "1"},
+                       page=f"/panel/menu/urun/yeni?kategori={tatli.id}")
+        cookie = MenuItem.query.filter_by(name="Cookie Pie").one()
+        browni = MenuItem.query.filter_by(name="Browni").one()
+        table = MenuTable.query.filter_by(name="Masa 2").one()
+        self._place(table, [{"id": cookie.id, "qty": 2}])          # Cookie Pie en çok satan
+        ids = menu.suggestion_ids(self.owner.id, menu.categories(self.owner, public=True))
+        self.assertEqual(ids, [cookie.id, browni.id])
+        html = self.guest.get(f"/m/{table.code}").get_data(as_text=True)
+        self.assertIn(f'data-suggest="{cookie.id},{browni.id}"', html)
+        self.assertIn("Yanına ne iyi gider?", html)
+        # ayar kapatılınca öneri yok
+        self._post("/panel/menu/ayarlar", {"has_flags": "1", "ordering_open": "1", "title": "Pion"})
+        self.assertIn('data-suggest=""', self.guest.get(f"/m/{table.code}").get_data(as_text=True))
+        # logo
+        r = self._post("/panel/menu/ayarlar", {"has_flags": "1", "ordering_open": "1", "suggest_on": "1",
+                                               "logo": (self._png((400, 400)), "logo.png")},
+                       content_type="multipart/form-data")
+        self.assertEqual(r.status_code, 302)
+        setting = menu.get_setting(self.owner)
+        self.assertTrue(setting.logo_image_id)
+        self.assertIn("qm-logo-img", self.guest.get(f"/m/{table.code}").get_data(as_text=True))
+
+    def test_table_order_stamp_claim(self):
+        from models import LoyaltyCustomer, LoyaltyOrderClaim, LoyaltyProgram
+        self._build_menu()
+        program = LoyaltyProgram(user_id=self.owner.id, token="tok123", name="Pion", reward="1 kahve",
+                                 stamps_required=6, welcome_stamps=2, stamps_per_visit=1)
+        db.session.add(program)
+        db.session.commit()
+        latte = MenuItem.query.filter_by(name="Latte").one()
+        table = MenuTable.query.filter_by(name="Masa 1").one()
+        data = self._place(table, [{"id": latte.id, "qty": 1}])
+        status = self.guest.get(data["url"]).get_data(as_text=True)
+        self.assertIn("Bu siparişin damgasını al", status)
+        claim_url = re.search(r'href="(https?://[^"]+/k/tok123/s/[^"]+)"', status).group(1)
+        path = claim_url.split("://", 1)[1].split("/", 1)[1]
+        page = self.guest.get("/" + path)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Damgamı al", page.get_data(as_text=True))
+        token = self._csrf(self.guest, "/" + path)
+        self.guest.post("/" + path, data={"_csrf_token": token, "name": "Ayşe", "phone": "0532 123 45 67",
+                                          "consent": "1"})
+        claim = LoyaltyOrderClaim.query.one()
+        self.assertEqual(claim.order_id, -data["order"])
+        customer = LoyaltyCustomer.query.one()
+        self.assertGreaterEqual(customer.stamps, 3)

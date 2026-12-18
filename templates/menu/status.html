@@ -6,7 +6,7 @@
 {% set steps = [('new','Alındı'),('preparing','Hazırlanıyor'),('served','Masana geldi')] %}
 <div class="qm qm-status-page" id="qs" data-url="{{ request.path }}?json=1" data-status="{{ order.status }}">
   <header class="qm-hero qm-hero-sm">
-    <div class="qm-hero-top"><div class="qm-logo" aria-hidden="true">{{ (setting.title or owner.name or 'M')[:1]|upper }}</div>
+    <div class="qm-hero-top">{% if setting.logo_image_id %}<img class="qm-logo qm-logo-img" src="{{ url_for('menu_public.image', image_id=setting.logo_image_id) }}" alt="">{% else %}<div class="qm-logo" aria-hidden="true">{{ (setting.title or owner.name or 'M')[:1]|upper }}</div>{% endif %}
       <span class="qm-table">{{ order.table_name }}</span></div>
     <h1>{{ setting.title or owner.name }}</h1>
     {% include "menu/_call.html" %}
@@ -28,6 +28,13 @@
     <div class="qs-total"><span>Toplam</span><b>{{ tl(order.total) }}</b></div>
     <p class="qm-small">Ödemeyi kasada ya da masada yaparsın.</p>
   </section>
+  {% if stamp_url %}
+  <section class="qm-card qs-stamp">
+    <div class="qs-stamp-icon" aria-hidden="true">☕</div>
+    <div><b>Bu siparişin damgasını al</b><p class="qm-small" style="margin:.2rem 0 0">{{ program.name }} damga kartında her siparişe +{{ program.stamps_per_visit }} damga · ödül: {{ program.reward }}</p></div>
+    <a class="qm-primary" href="{{ stamp_url }}">Damgamı al</a>
+  </section>
+  {% endif %}
   {% if table %}<a class="qm-primary qm-ghost" href="{{ url_for('menu_public.public_menu', code=code) }}">Menüye dön · bir şey daha ekle</a>{% endif %}
   <footer class="qm-foot">SiparişGeldi QR menü</footer>
 </div>
