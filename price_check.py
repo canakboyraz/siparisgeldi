@@ -5,6 +5,7 @@ menü servisi olmadığı için son siparişlerdeki birim fiyat kullanılır (ek
 fiyatı şişirmesin diye son satışların en düşüğü alınır).
 """
 import hashlib
+import re
 from datetime import datetime, timedelta
 
 PLATFORMS = ("trendyolgo", "yemeksepeti", "migros")
@@ -16,6 +17,19 @@ YS_FRESH_DAYS = 3
 
 def norm(name: str) -> str:
     return " ".join((name or "").casefold().split())
+
+
+_VOLUME = re.compile(r"\s*\(\s*\d+\s*(ml|cl|gr|g|lt|l)\.?\s*\)\s*$", re.I)
+_PREFIXES = (("buzlu ", "ice "), ("iced ", "ice "))
+
+
+def match_key(name: str) -> str:
+    """Platformlar arası otomatik eşleşme anahtarı: hacim eki ve Buzlu/Iced/Ice farkı yok sayılır."""
+    key = norm(_VOLUME.sub("", name or ""))
+    for old, new in _PREFIXES:
+        if key.startswith(old):
+            key = new + key[len(old):]
+    return key
 
 
 def _money(value):
@@ -68,7 +82,7 @@ def build_rows(tgo_products=None, migros_products=None, ys_prices=None, aliases=
 
     def row_for(name):
         canonical = aliases.get(norm(name)) or name
-        key = norm(canonical)
+        key = match_key(canonical)
         return rows.setdefault(key, {"key": key, "name": canonical,
                                      "trendyolgo": None, "yemeksepeti": None, "migros": None})
 
@@ -84,6 +98,7 @@ def build_rows(tgo_products=None, migros_products=None, ys_prices=None, aliases=
             if row[plat] is None or (cell["on"] and not row[plat]["on"]):
                 row[plat] = cell
     for key, info in (ys_prices or {}).items():
+        key = match_key(key)
         row = rows.setdefault(key, {"key": key, "name": info["name"],
                                     "trendyolgo": None, "yemeksepeti": None, "migros": None})
         last_at = info.get("last_at")

@@ -146,3 +146,12 @@ class MigrosPennyTest(unittest.TestCase):
         tl = [{"price": 150.0, "list_price": 170.0}, {"price": 220.0, "list_price": None}]
         _normalize_pennies(tl)
         self.assertEqual(tl[0]["price"], 150.0)
+
+
+class MatchKeyTest(unittest.TestCase):
+    def test_volume_and_iced_variants_match(self):
+        k = price_check.match_key
+        self.assertEqual(k("Buzlu Karamel Latte (420 Ml)"), k("Ice Karamel Latte"))
+        self.assertEqual(k("Iced Mocha"), k("Ice Mocha"))
+        self.assertEqual(k("Vanilya Latte (360 Ml)"), k("Vanilya Latte"))
+        self.assertNotEqual(k("Latte"), k("Ice Latte"))
