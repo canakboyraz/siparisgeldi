@@ -38,6 +38,7 @@
           <a href="{{ url_for('dashboard.migros_setup') }}" class="{{ 'active' if request.endpoint=='dashboard.migros_setup' }}">Migros Yemek</a>
           <a href="{{ url_for('dashboard.yemeksepeti_setup') }}" class="{{ 'active' if request.endpoint=='dashboard.yemeksepeti_setup' }}">Yemeksepeti</a>
           <a href="{{ url_for('dashboard.product_availability') }}" class="{{ 'active' if request.endpoint=='dashboard.product_availability' }}">Ürün aç/kapat</a>
+          <a href="{{ url_for('dashboard.price_compare') }}" class="{{ 'active' if request.endpoint=='dashboard.price_compare' }}">Fiyat karşılaştırma</a>
           <a href="{{ url_for('dashboard.platform_matching') }}" class="{{ 'active' if request.endpoint=='dashboard.platform_matching' }}">Platform eşleştirme</a>
           <a href="{{ url_for('adisyo.setup') }}" class="{{ 'active' if request.endpoint=='adisyo.setup' }}">Adisyo</a>
         </div>

@@ -171,6 +171,9 @@ def get_store_menu_products(store_id, store_group_id, api_key: str, secret_key: 
                 "status": str(item.get("status") or "").upper(),
                 "price": next((float(item[k]) for k in ("price", "salePrice", "salesPrice", "listPrice", "productPrice")
                                if isinstance(item.get(k), (int, float))), None),
+                "list_price": next((float(item[k]) for k in ("strikeThroughPrice", "strikethroughPrice", "crossedPrice",
+                                                             "oldPrice", "originalPrice")
+                                    if isinstance(item.get(k), (int, float))), None),
                 "section": section,
             })
     return rows

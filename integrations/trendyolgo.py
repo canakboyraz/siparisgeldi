@@ -257,6 +257,8 @@ def get_meal_products(supplier_id: str, store_id: str, api_key: str, api_secret:
             "name": _clean_text(p.get("name")),
             "status": str(p.get("status") or "").upper(),
             "price": _as_float(p.get("sellingPrice")),
+            "list_price": next((_as_float(p.get(k)) for k in ("originalPrice", "listPrice", "strikeThroughPrice",
+                                                               "crossedPrice", "marketPrice") if p.get(k) not in (None, "")), None),
         })
     return rows
 
