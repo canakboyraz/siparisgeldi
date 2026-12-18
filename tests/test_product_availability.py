@@ -136,3 +136,33 @@ class ProductAvailabilityTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QrSyncTest(ProductAvailabilityTest):
+    CLOSED_MENU = [{"id": 11, "name": "Sahlep", "status": "PASSIVE", "price": 150.0}]
+
+    @patch("integrations.trendyolgo.get_meal_products", return_value=CLOSED_MENU)
+    def test_banner_and_qr_sync_closes_items_closed_on_platforms(self, _menu):
+        html = self.client.get("/panel/urun-durumu").get_data(as_text=True)
+        self.assertIn("kapalı ama QR menünüzde hâlâ açık", html)
+        self.client.post("/panel/urun-durumu", data={"_csrf_token": "test", "action": "qr-sync"})
+        self.assertFalse(MenuItem.query.filter_by(name="Salep").first().is_available)
+        html = self.client.get("/panel/urun-durumu").get_data(as_text=True)
+        self.assertNotIn("kapalı ama QR menünüzde hâlâ açık", html)
+
+
+class ActiveTableOrdersTest(ProductAvailabilityTest):
+    def test_table_order_note_on_active_screen(self):
+        from models import TableOrder, TableOrderLine
+        o = TableOrder(user_id=self.uid, table_name="Masa 4", status="preparing", note="Şekersiz olsun", total=200)
+        o.lines.append(TableOrderLine(name="Latte · Yulaf sütü", price=200, quantity=1))
+        db.session.add(o)
+        db.session.add(TableOrder(user_id=self.uid, table_name="Masa 9", status="served", note="eski", total=10))
+        db.session.commit()
+        html = self.client.get("/panel/aktif-siparisler").get_data(as_text=True)
+        self.assertIn("Masa 4", html)
+        self.assertIn("📝 Şekersiz olsun", html)
+        self.assertNotIn("Masa 9", html)
+        resp = self.client.post(f"/panel/menu/siparis/{o.id}/served",
+                                data={"_csrf_token": "test", "next": "/panel/aktif-siparisler?"})
+        self.assertEqual(resp.headers["Location"].split("?")[0].rstrip("/").endswith("/panel/aktif-siparisler"), True)

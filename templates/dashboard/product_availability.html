@@ -10,6 +10,20 @@
   <div class="inline"><a class="btn btn-primary" href="{{ url_for('dashboard.platform_matching') }}">Platform eşleştirme</a></div>
 </div>
 
+{% if qr_out_of_sync %}
+<div class="card av-sync">
+  <div>
+    <b>{{ qr_out_of_sync|length }} ürün Trendyol/Migros'ta kapalı ama QR menünüzde hâlâ açık.</b>
+    <div class="muted" style="font-size:.9rem;margin-top:.2rem">{{ qr_out_of_sync|map(attribute='name')|join(', ') }}</div>
+    <div class="muted" style="font-size:.85rem;margin-top:.2rem">Bunlar büyük ihtimalle platform panelinden doğrudan kapatıldı; SiparişGeldi'den kapatılan ürünler QR menüde de kapanır.</div>
+  </div>
+  <form method="post">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="qr-sync">
+    <button class="btn btn-primary" type="submit">QR menüde de kapat</button>
+  </form>
+</div>
+{% endif %}
 <div class="card av-platforms">
   <span class="av-chip {{ 'on' if tgo_ready else 'off' }}">{{ icon('check' if tgo_ready else 'x', 14) }} Trendyol Go{% if not tgo_ready %} · <a href="{{ url_for('dashboard.trendyolgo_setup') }}">bağla</a>{% endif %}</span>
   <span class="av-chip on">{{ icon('check', 14) }} QR menü</span>
