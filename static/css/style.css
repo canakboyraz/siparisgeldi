@@ -2183,3 +2183,12 @@ span.pm-link{padding-right:.7rem}
 .auto-print-toggle input{width:18px;height:18px;accent-color:var(--accent,#16a34a)}
 .auto-print-help{margin:.25rem 0 1rem;padding:.75rem 1rem;border:1px dashed var(--line,#e5e7eb);border-radius:10px;font-size:.92rem}
 .auto-print-help ol{margin:.5rem 0 .25rem 1.2rem}
+.heatmap-facts{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;margin:.5rem 0 .75rem;font-size:.95rem}
+.heatmap-scroll{overflow-x:auto}
+.heatmap{border-collapse:separate;border-spacing:3px;font-size:.82rem;min-width:100%}
+.heatmap th{font-weight:600;color:var(--muted,#6b7280);padding:.15rem .25rem;text-align:center}
+.heatmap tbody th{text-align:left;padding-right:.5rem}
+.heatmap td{width:34px;height:30px;text-align:center;border-radius:6px;font-weight:700;background:#f3f4f6;color:#111827}
+.heatmap td.hm-1{background:#dcfce7}.heatmap td.hm-2{background:#86efac}.heatmap td.hm-3{background:#4ade80}
+.heatmap td.hm-4{background:#16a34a;color:#fff}.heatmap td.hm-5{background:#14532d;color:#fff}
+.heatmap td.hm-sum{background:transparent;color:var(--muted,#6b7280)}

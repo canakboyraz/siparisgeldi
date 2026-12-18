@@ -3227,6 +3227,50 @@ def _build_week_comparison(current_week: dict, previous_week: dict) -> list:
     return rows
 
 
+def _build_heatmap(counts, totals, occurrences, day_names) -> dict:
+    """Gün x saat sipariş haritası. Sütunlar siparişlerin görüldüğü saat aralığını kapsar."""
+    active_hours = [h for h in range(24) if any(counts[d][h] for d in range(7))]
+    if active_hours:
+        first, last = min(active_hours), max(active_hours)
+    else:
+        first, last = 8, 23
+    first, last = min(first, 8), max(last, 22)
+    hours = list(range(first, last + 1))
+    peak = max((counts[d][h] for d in range(7) for h in hours), default=0)
+    rows = []
+    for d in range(7):
+        cells = []
+        for h in hours:
+            c = counts[d][h]
+            weeks = max(1, occurrences[d])
+            cells.append({
+                "hour": h,
+                "count": c,
+                "total": totals[d][h],
+                "per_week": c / weeks,
+                "level": 0 if not c or not peak else min(5, 1 + int(4 * c / peak)),
+            })
+        rows.append({"name": day_names[d], "short": day_names[d][:3], "cells": cells,
+                     "count": sum(counts[d][h] for h in hours)})
+    all_count = sum(sum(r) for r in counts)
+    morning = sum(counts[d][h] for d in range(7) for h in range(0, 11))
+    morning_total = sum(totals[d][h] for d in range(7) for h in range(0, 11))
+    best = None
+    for d in range(7):
+        for h in range(24):
+            if counts[d][h] and (best is None or counts[d][h] > best[2]):
+                best = (d, h, counts[d][h])
+    return {
+        "hours": hours,
+        "rows": rows,
+        "peak": peak,
+        "morning_count": morning,
+        "morning_total": morning_total,
+        "morning_share": (morning * 100.0 / all_count) if all_count else 0.0,
+        "best": {"day": day_names[best[0]], "hour": best[1], "count": best[2]} if best else None,
+    }
+
+
 def _build_analytics_summary(orders: list, start_date, end_date) -> dict:
     cancelled = [order for order in orders if _is_cancelled_order(order)]
     refunded = [order for order in orders if _is_refunded_order(order)]
@@ -3237,6 +3281,8 @@ def _build_analytics_summary(orders: list, start_date, end_date) -> dict:
     day_platforms = [dict() for _ in range(7)]
     hour_counts = [0] * 24
     hour_totals = [0.0] * 24
+    heat_counts = [[0] * 24 for _ in range(7)]
+    heat_totals = [[0.0] * 24 for _ in range(7)]
     platform_data = {}
 
     occurrences = [0] * 7
@@ -3257,6 +3303,8 @@ def _build_analytics_summary(orders: list, start_date, end_date) -> dict:
         day_totals[weekday] += amount
         hour_counts[hour] += 1
         hour_totals[hour] += amount
+        heat_counts[weekday][hour] += 1
+        heat_totals[weekday][hour] += amount
         day_platforms[weekday][platform_key] = day_platforms[weekday].get(platform_key, 0) + 1
         bucket = platform_data.setdefault(platform_key, {"count": 0, "total": 0.0})
         bucket["count"] += 1
@@ -3318,6 +3366,7 @@ def _build_analytics_summary(orders: list, start_date, end_date) -> dict:
         "best_hour": best_hour,
         "weekday_rows": weekday_rows,
         "hour_rows": hour_rows,
+        "heatmap": _build_heatmap(heat_counts, heat_totals, occurrences, day_names),
         "platform_rows": platform_rows,
         "busiest_days": busiest_days[:3],
         "total_days": total_days,
