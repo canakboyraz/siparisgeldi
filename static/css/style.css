@@ -2192,3 +2192,10 @@ span.pm-link{padding-right:.7rem}
 .heatmap td.hm-1{background:#dcfce7}.heatmap td.hm-2{background:#86efac}.heatmap td.hm-3{background:#4ade80}
 .heatmap td.hm-4{background:#16a34a;color:#fff}.heatmap td.hm-5{background:#14532d;color:#fff}
 .heatmap td.hm-sum{background:transparent;color:var(--muted,#6b7280)}
+.price-compare td.num,.price-compare th.num{text-align:right;white-space:nowrap}
+.price-compare td small{display:block;font-size:.75rem}
+.price-compare .pc-high{background:#fef2f2;color:#991b1b;font-weight:700}
+.price-compare .pc-diff{color:#b91c1c}
+.price-compare .pc-strike{text-decoration:line-through;color:#9ca3af}
+.price-compare tr.pc-kapali td{opacity:.6}
+.pc-error{border-color:#fcd34d;background:#fffbeb;color:#92400e}

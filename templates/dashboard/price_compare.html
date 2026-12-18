@@ -1,0 +1,63 @@
+{% extends "dashboard/_layout.html" %}
+{% block title %}Fiyat karşılaştırma · SiparişGeldi{% endblock %}
+{% block panel %}
+{% from "_icons.html" import icon %}
+<div class="page-head">
+  <div>
+    <h1>Fiyat karşılaştırma</h1>
+    <p class="muted" style="margin:0">Aynı ürünün Trendyol, Yemeksepeti ve Migros fiyatları yan yana. Farklı olanlar en üstte.</p>
+  </div>
+  <div class="inline"><a class="btn btn-ghost" href="{{ url_for('dashboard.platform_matching') }}">Ürün eşleştirme</a></div>
+</div>
+
+<div class="card av-platforms">
+  <span class="av-chip {{ 'on' if sources.trendyolgo else 'off' }}">{{ icon('check' if sources.trendyolgo else 'x', 14) }} Trendyol · canlı menü</span>
+  <span class="av-chip {{ 'on' if sources.yemeksepeti else 'off' }}">{{ icon('check' if sources.yemeksepeti else 'x', 14) }} Yemeksepeti · son siparişlerden</span>
+  <span class="av-chip {{ 'on' if sources.migros else 'off' }}">{{ icon('check' if sources.migros else 'x', 14) }} Migros · canlı menü</span>
+</div>
+{% for e in errors %}<div class="card pc-error">{{ icon('alert', 15) }} {{ e }}</div>{% endfor %}
+
+<nav class="status-tabs" aria-label="Görünüm">
+  {% set tabs = [('farkli', 'Fiyatı farklı', counts.farkli), ('ustu-cizili', 'Üstü çizili fiyat', counts.strike), ('tumu', 'Tüm ürünler', counts.total)] %}
+  {% for key, label, count in tabs %}
+  <a href="{{ url_for('dashboard.price_compare', goster=key, q=q) }}" class="status-tab {{ 'active' if view == key }} {{ 'is-hot' if key == 'farkli' and count }}"><span>{{ label }}</span><b>{{ count }}</b></a>
+  {% endfor %}
+</nav>
+
+<div class="card">
+  <form method="get" class="filters" style="margin-bottom:.75rem">
+    <input type="hidden" name="goster" value="{{ view }}">
+    <div class="field"><label for="pc-q">Ürün ara</label><input id="pc-q" type="text" name="q" value="{{ q }}" placeholder="Latte, Cookie…"></div>
+    <div class="field actions"><button class="btn btn-primary" type="submit">Ara</button></div>
+  </form>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="table price-compare">
+      <thead><tr><th>Ürün</th>{% for p in platforms %}<th class="num">{{ labels[p] }}</th>{% endfor %}<th class="num">Fark</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr class="pc-{{ r.status }}">
+          <td><strong>{{ r.name }}</strong></td>
+          {% for p in platforms %}
+          {% set c = r[p] %}
+          <td class="num {{ 'pc-high' if c and c.on and r.status == 'farkli' and c.price > r.min_price }}">
+            {% if c %}
+              <span class="{{ 'muted' if not c.on }}" title="{{ c.name }}">{{ '%.0f'|format(c.price) }} ₺</span>
+              {% if c.list_price and c.list_price > c.price %}<small class="pc-strike" title="Üstü çizili fiyat">{{ '%.0f'|format(c.list_price) }}</small>{% endif %}
+              {% if not c.on %}<small class="muted">kapalı</small>{% endif %}
+              {% if p == 'yemeksepeti' and c.last_at %}<small class="muted" title="Son satış">{{ (c.last_at|yerel).strftime('%d.%m') }}</small>{% endif %}
+            {% else %}<span class="muted">—</span>{% endif %}
+          </td>
+          {% endfor %}
+          <td class="num">{% if r.diff %}<b class="pc-diff">{{ '%.0f'|format(r.diff) }} ₺</b>{% else %}<span class="muted">{{ 'aynı' if r.status == 'ayni' else '—' }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state"><strong>{{ 'Fiyatı farklı ürün yok' if view == 'farkli' else 'Ürün bulunamadı' }}</strong></div>
+  {% endif %}
+  <p class="muted" style="margin:.75rem 0 0;font-size:.88rem">Yemeksepeti'nin menü servisi olmadığı için fiyat, son 45 gündeki siparişlerden alınır (ekstra seçeneksiz en düşük birim fiyat; yanında son satış tarihi). Aynı ürün platformlarda farklı adla geçiyorsa <a href="{{ url_for('dashboard.platform_matching') }}">ürün eşleştirme</a>'den birleştirin.</p>
+</div>
+{% endblock %}

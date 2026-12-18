@@ -4260,6 +4260,60 @@ def _availability_rows(user_id):
     return out, intg, mig, secret, errors
 
 
+def _price_compare_rows(user_id):
+    """Trendyol / Migros canlı menü fiyatları + Yemeksepeti son satış fiyatları."""
+    import price_check
+    aliases = _product_aliases(user_id)
+    errors, tgo_products, migros_products = [], None, None
+    intg = _tgo_menu_integration(user_id)
+    if intg:
+        try:
+            tgo_products = tgo.get_meal_products(intg.tgo_supplier_id, intg.tgo_store_id,
+                                                 intg.tgo_api_key, intg.tgo_api_secret)
+        except Exception as e:
+            errors.append(f"Trendyol Go menüsü alınamadı: {e}")
+    mig, secret = _migros_menu_integration(user_id)
+    if mig:
+        try:
+            migros_products = migros.get_store_menu_products(mig.migros_store_id, mig.migros_group_id,
+                                                             mig.migros_api_key, secret)
+        except Exception as e:
+            errors.append(f"Migros Yemek menüsü alınamadı: {e}")
+    ys_prices = price_check.ys_recent_prices(price_check.ys_orders_since(user_id), aliases)
+    rows = price_check.build_rows(tgo_products, migros_products, ys_prices, aliases)
+    sources = {"trendyolgo": tgo_products is not None, "migros": migros_products is not None,
+               "yemeksepeti": bool(ys_prices)}
+    return rows, sources, errors
+
+
+@dashboard_bp.route("/fiyat-karsilastirma")
+@login_required
+def price_compare():
+    """Aynı ürünün platformlardaki fiyatlarını yan yana gösterir; farklı olanları öne çıkarır."""
+    import price_check
+    rows, sources, errors = _price_compare_rows(current_user.id)
+    view = request.args.get("goster", "farkli")
+    q = (request.args.get("q") or "").strip()
+    shown = rows
+    if view == "farkli":
+        shown = [r for r in rows if r["status"] == "farkli"]
+    elif view == "ustu-cizili":
+        shown = [r for r in rows if r["strike"]]
+    if q:
+        shown = [r for r in shown if q.casefold() in r["name"].casefold()]
+    return render_template(
+        "dashboard/price_compare.html",
+        rows=shown,
+        counts=price_check.summary(rows),
+        sources=sources,
+        errors=errors,
+        view=view,
+        q=q,
+        platforms=price_check.PLATFORMS,
+        labels=price_check.PLATFORM_LABELS,
+    )
+
+
 @dashboard_bp.route("/urun-durumu", methods=["GET", "POST"])
 @login_required
 def product_availability():

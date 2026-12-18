@@ -672,6 +672,37 @@ def send_daily_reports(app):
                 print(f"[RAPOR] Günlük hata user={intg.user_id}: {e}")
 
 
+def send_price_diff_alerts(app):
+    """Her sabah: platform fiyatları farklıysa (ve dünden beri değiştiyse) kullanıcıya haber ver."""
+    import price_check
+    from models import AppState
+    from monitoring import _panel_url
+    from routes.dashboard import _price_compare_rows
+    with app.app_context():
+        user_ids = {i.user_id for i in Integration.query.filter(
+            Integration.is_active.is_(True), Integration.platform.in_(["trendyolgo", "migros", "yemeksepeti"])).all()}
+        for uid in sorted(user_ids):
+            try:
+                user = db.session.get(User, uid)
+                if not user:
+                    continue
+                rows, sources, errors = _price_compare_rows(uid)
+                if sum(1 for v in sources.values() if v) < 2:
+                    continue
+                signature = price_check.diff_signature(rows)
+                key = f"price_diff:{uid}"
+                if not signature or AppState.get(key) == signature:
+                    if not signature:
+                        AppState.set(key, "")
+                    continue
+                send_to_user(user, price_check.telegram_text(rows, _panel_url("/panel/fiyat-karsilastirma")),
+                             source="fiyat-farki")
+                AppState.set(key, signature)
+            except Exception as e:
+                db.session.rollback()
+                print(f"[FİYAT] karşılaştırma hatası user={uid}: {e}")
+
+
 def send_weekly_reports(app):
     """Her Pazartesi 08:00 — önceki 7 gün (Pzt-Paz)."""
     with app.app_context():
@@ -1057,6 +1088,9 @@ def start_scheduler(app):
     scheduler.add_job(branches.send_daily_summaries, "cron", hour=23, minute=50,
                       args=[app], id="branch_daily_summary", replace_existing=True)
 
+    # Platform fiyat farkı — her sabah 09:40 (yalnız değişiklik varsa mesaj)
+    scheduler.add_job(send_price_diff_alerts, "cron", hour=9, minute=40,
+                      args=[app], id="price_diff_alerts", replace_existing=True)
     # Haftalık — her Pazartesi 08:00 (önceki 7 gün)
     scheduler.add_job(send_weekly_reports, "cron", day_of_week="mon", hour=8, minute=0,
                       args=[app], id="weekly_report", replace_existing=True)
