@@ -9,6 +9,9 @@ from datetime import datetime, timedelta
 
 PLATFORMS = ("trendyolgo", "yemeksepeti", "migros")
 PLATFORM_LABELS = {"trendyolgo": "Trendyol", "yemeksepeti": "Yemeksepeti", "migros": "Migros"}
+# Yemeksepeti fiyatı siparişlerden geldiği için eski satışlar güncel fiyatı yansıtmayabilir;
+# bu kadar günden eski satışlar karşılaştırmaya katılmaz, yalnız bilgi olarak gösterilir.
+YS_FRESH_DAYS = 3
 
 
 def norm(name: str) -> str:
@@ -58,7 +61,7 @@ def ys_recent_prices(orders, aliases=None, last_n: int = 8) -> dict:
             for k, v in seen.items() if v["prices"]}
 
 
-def build_rows(tgo_products=None, migros_products=None, ys_prices=None, aliases=None) -> list:
+def build_rows(tgo_products=None, migros_products=None, ys_prices=None, aliases=None, now=None) -> list:
     """Platform ürünlerini eşleştirilmiş ürün satırlarında birleştirir ve farkları işaretler."""
     aliases = aliases or {}
     rows = {}
@@ -83,8 +86,10 @@ def build_rows(tgo_products=None, migros_products=None, ys_prices=None, aliases=
     for key, info in (ys_prices or {}).items():
         row = rows.setdefault(key, {"key": key, "name": info["name"],
                                     "trendyolgo": None, "yemeksepeti": None, "migros": None})
-        row["yemeksepeti"] = {"name": info["name"], "price": info["price"], "on": True,
-                              "list_price": None, "last_at": info.get("last_at")}
+        last_at = info.get("last_at")
+        fresh = last_at is None or last_at >= (now or datetime.utcnow()) - timedelta(days=YS_FRESH_DAYS)
+        row["yemeksepeti"] = {"name": info["name"], "price": info["price"], "on": fresh, "stale": not fresh,
+                              "list_price": None, "last_at": last_at}
 
     out = []
     for row in rows.values():

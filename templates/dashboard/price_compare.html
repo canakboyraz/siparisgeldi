@@ -44,7 +44,7 @@
             {% if c %}
               <span class="{{ 'muted' if not c.on }}" title="{{ c.name }}">{{ '%.0f'|format(c.price) }} ₺</span>
               {% if c.list_price and c.list_price > c.price %}<small class="pc-strike" title="Üstü çizili fiyat">{{ '%.0f'|format(c.list_price) }}</small>{% endif %}
-              {% if not c.on %}<small class="muted">kapalı</small>{% endif %}
+              {% if c.stale %}<small class="muted" title="Son satış eski; güncel fiyat farklı olabilir, karşılaştırmaya katılmaz">eski satış</small>{% elif not c.on %}<small class="muted">kapalı</small>{% endif %}
               {% if p == 'yemeksepeti' and c.last_at %}<small class="muted" title="Son satış">{{ (c.last_at|yerel).strftime('%d.%m') }}</small>{% endif %}
             {% else %}<span class="muted">—</span>{% endif %}
           </td>
@@ -58,6 +58,6 @@
   {% else %}
   <div class="empty-state"><strong>{{ 'Fiyatı farklı ürün yok' if view == 'farkli' else 'Ürün bulunamadı' }}</strong></div>
   {% endif %}
-  <p class="muted" style="margin:.75rem 0 0;font-size:.88rem">Yemeksepeti'nin menü servisi olmadığı için fiyat, son 45 gündeki siparişlerden alınır (ekstra seçeneksiz en düşük birim fiyat; yanında son satış tarihi). Aynı ürün platformlarda farklı adla geçiyorsa <a href="{{ url_for('dashboard.platform_matching') }}">ürün eşleştirme</a>'den birleştirin.</p>
+  <p class="muted" style="margin:.75rem 0 0;font-size:.88rem">Yemeksepeti'nin menü servisi olmadığı için fiyat, son 45 gündeki siparişlerden alınır (ekstra seçeneksiz en düşük birim fiyat; yanında son satış tarihi). Son 3 günde satılmamış ürünlerin Yemeksepeti fiyatı "eski satış" olarak gösterilir ve farka katılmaz; fiyat değiştirdiyseniz bu fiyat eskide kalmış olabilir. Aynı ürün platformlarda farklı adla geçiyorsa <a href="{{ url_for('dashboard.platform_matching') }}">ürün eşleştirme</a>'den birleştirin.</p>
 </div>
 {% endblock %}

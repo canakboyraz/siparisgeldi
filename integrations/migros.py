@@ -150,6 +150,28 @@ def _check(data) -> dict:
     return data
 
 
+def _menu_price(item: dict, keys):
+    """Menü fiyatı: düz sayı (TL) ya da {amountAsPenny|amount|value} nesnesi olabilir."""
+    for key in keys:
+        value = item.get(key)
+        if isinstance(value, bool) or value in (None, ""):
+            continue
+        if isinstance(value, (int, float)):
+            return float(value)
+        if isinstance(value, str):
+            try:
+                return float(value.replace(",", "."))
+            except ValueError:
+                continue
+        if isinstance(value, dict):
+            if isinstance(value.get("amountAsPenny"), (int, float)):
+                return value["amountAsPenny"] / 100.0
+            for sub in ("amount", "value", "price"):
+                if isinstance(value.get(sub), (int, float)):
+                    return float(value[sub])
+    return None
+
+
 def get_store_menu_products(store_id, store_group_id, api_key: str, secret_key: str,
                             base_url: str = DEFAULT_BASE) -> list:
     """Restorandaki menü ürünleri ve restorana göre durumları: [{id, name, status}].
@@ -169,11 +191,11 @@ def get_store_menu_products(store_id, store_group_id, api_key: str, secret_key: 
                 "id": pid,
                 "name": str(item.get("productName") or "").strip(),
                 "status": str(item.get("status") or "").upper(),
-                "price": next((float(item[k]) for k in ("price", "salePrice", "salesPrice", "listPrice", "productPrice")
-                               if isinstance(item.get(k), (int, float))), None),
-                "list_price": next((float(item[k]) for k in ("strikeThroughPrice", "strikethroughPrice", "crossedPrice",
-                                                             "oldPrice", "originalPrice")
-                                    if isinstance(item.get(k), (int, float))), None),
+                "price": _menu_price(item, ("price", "salePrice", "salesPrice", "sellingPrice", "productPrice",
+                                            "unitPrice", "menuPrice", "listPrice")),
+                "list_price": _menu_price(item, ("strikeThroughPrice", "strikethroughPrice", "crossedPrice",
+                                                 "oldPrice", "originalPrice")),
+                "raw_keys": sorted(item.keys()) if not rows else None,
                 "section": section,
             })
     return rows
