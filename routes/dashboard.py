@@ -2496,9 +2496,11 @@ def active_orders():
     all_user_orders = base_query.with_entities(Order.status, Order.created_at).all()
     counts = _active_order_counts(all_user_orders, now)
     latest_order_id = db.session.query(func.max(Order.id)).filter_by(user_id=current_user.id).scalar() or 0
+    table_orders = _open_table_orders(current_user.id) if status_group == "aktif" else []
 
     return render_template(
         "dashboard/active_orders.html",
+        table_orders=table_orders,
         orders=orders_paged,
         rows=rows,
         counts=counts,
@@ -2528,6 +2530,16 @@ def delete_order(order_id):
     db.session.commit()
     flash(f"{label} numaralı sipariş silindi.", "success")
     return redirect(url_for("dashboard.orders"))
+
+
+def _open_table_orders(user_id):
+    """Bugünün bekleyen / hazırlanan masa (QR menü) siparişleri — notları kaybolmasın diye aktif ekranda."""
+    from models import TableOrder
+    from routes.menu import _today_start_utc
+    return (TableOrder.query
+            .filter(TableOrder.user_id == user_id, TableOrder.created_at >= _today_start_utc(),
+                    TableOrder.status.in_(("new", "preparing")))
+            .order_by(TableOrder.id.asc()).limit(30).all())
 
 
 @dashboard_bp.route("/aktif-siparisler/temizle", methods=["POST"])
@@ -4405,6 +4417,19 @@ def product_availability():
         flash(f"{len(links)} eşleşme kaldırıldı; ürünler ayrı satırlarda görünecek." if links
               else "Bu satırda kaldırılacak eşleşme yok.", "success" if links else "info")
         return redirect(url_for("dashboard.product_availability", q=request.form.get("q", "")))
+    if request.method == "POST" and request.form.get("action") == "qr-sync":
+        rows, _intg, _mig, _secret, _errors = _availability_rows(current_user.id)
+        closed = 0
+        for r in _qr_out_of_sync(rows):
+            for item in r["qr"]:
+                obj = MenuItem.query.filter_by(id=item["id"], user_id=current_user.id).first()
+                if obj and obj.is_available:
+                    obj.is_available = False
+                    closed += 1
+        db.session.commit()
+        flash(f"QR menüde {closed} ürün kapatıldı; artık platformlarla aynı." if closed
+              else "QR menü zaten platformlarla aynı.", "success" if closed else "info")
+        return redirect(url_for("dashboard.product_availability"))
     if request.method == "POST":
         key = (request.form.get("key") or "").strip()
         action = request.form.get("action")
@@ -4470,8 +4495,20 @@ def product_availability():
     suggestions = alias_suggestions(single)[:20] if single else []
     has_ys = Integration.query.filter_by(user_id=current_user.id, platform="yemeksepeti", is_active=True).first() is not None
     return render_template("dashboard/product_availability.html", rows=rows, tgo_ready=bool(intg),
+                           qr_out_of_sync=_qr_out_of_sync(rows),
                            migros_ready=bool(mig), has_ys=has_ys, q=request.args.get("q", ""),
                            suggestions=suggestions, row_platforms={r["name"]: r["platforms"] for r in rows})
+
+
+def _qr_out_of_sync(rows):
+    """Tüm bağlı platformlarda kapalı olduğu halde QR menüde açık duran ürünler
+    (ör. Trendyol/Migros panelinden doğrudan kapatılanlar)."""
+    out = []
+    for r in rows:
+        platform_items = r["trendyolgo"] + r["migros"]
+        if platform_items and not any(x["on"] for x in platform_items) and any(x["on"] for x in r["qr"]):
+            out.append(r)
+    return out
 
 
 # ── Platform eşleştirme: Trendyol Go | Yemeksepeti | Migros yan yana ──────

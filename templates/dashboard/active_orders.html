@@ -72,6 +72,26 @@
   </form>
 </details>
 
+<section class="table-orders-strip" id="table-orders-strip">
+  {% if table_orders %}
+  <h2 class="tos-title">{{ icon('qr', 16) }} Masa siparişleri <span class="muted">· bugün, servis bekleyen</span></h2>
+  <div class="tos-list">
+    {% for t in table_orders %}
+    <article class="tos-card {{ 'is-new' if t.status == 'new' }}">
+      <header><b>{{ t.table_name }}</b><span class="muted">#{{ t.id }} · {{ (t.created_at|yerel).strftime('%H:%M') }}{% if t.customer_name %} · {{ t.customer_name }}{% endif %}</span></header>
+      <ul>{% for l in t.lines %}<li><b>{{ l.quantity }}×</b> {{ l.name }}</li>{% endfor %}</ul>
+      {% if t.note %}<p class="tos-note">📝 {{ t.note }}</p>{% endif %}
+      <form method="post" action="{{ url_for('menu.change_status', order_id=t.id, status='served') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <button class="btn btn-ghost btn-sm" type="submit">{{ icon('check', 15) }}Servis edildi</button>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
 <section class="ticket-board" id="ticket-board">
   {% if filters.durum == 'aktif' and rows %}
   <div class="ticket-board-head">
@@ -399,7 +419,7 @@
         var response = await fetch(window.location.href, {credentials: "same-origin", cache: "no-store", headers: {"Accept": "text/html"}});
         if (!response.ok || response.redirected) return;
         var doc = new DOMParser().parseFromString(await response.text(), "text/html");
-        ["ticket-board", "status-tabs", "active-orders-sub"].forEach(function (id) {
+        ["ticket-board", "status-tabs", "active-orders-sub", "table-orders-strip"].forEach(function (id) {
           var fresh = doc.getElementById(id);
           var current = document.getElementById(id);
           if (fresh && current && fresh.innerHTML !== current.innerHTML) current.innerHTML = fresh.innerHTML;
