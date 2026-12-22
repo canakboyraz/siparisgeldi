@@ -21,6 +21,9 @@
   <div class="stat"><div class="v">{{ order_count }}</div><div class="l">Toplam sipariş</div></div>
   <div class="stat"><div class="v">{{ '%.2f'|format(total_revenue or 0) }} ₺</div><div class="l">Kayıtlı toplam</div></div>
 </div>
+{% if invites.joined or invited_by %}
+<p class="muted">Davet: {{ invites.joined }} kayıt, {{ invites.paid }} ödeme, {{ invites.days }} gün kazandı.{% if invited_by %} Davet eden: <a class="text-link" href="{{ url_for('admin.user_detail', user_id=invited_by.id) }}">{{ invited_by.email }}</a>{% endif %}</p>
+{% endif %}
 
 <div class="grid-2 detail-grid">
   <div class="card">

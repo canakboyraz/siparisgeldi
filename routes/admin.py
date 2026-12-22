@@ -10,7 +10,8 @@ from flask_login import login_required, current_user
 from sqlalchemy import func, or_
 
 from extensions import db
-from models import User, Integration, Order
+from models import User, Integration, Order, Referral
+import referral
 
 admin_bp = Blueprint("admin", __name__)
 
@@ -105,6 +106,8 @@ def index():
         recent_orders=recent_orders,
         recent_integrations=recent_integrations,
         problem_integrations=problem_integrations,
+        invites=referral.summary(user),
+        invited_by=_invited_by(user.id),
     )
 
 
@@ -192,6 +195,11 @@ def update_user_plan(user_id):
     label = "Pro" if plan == "pro" else "Ücretsiz"
     flash(f"{user.email} planı {label} olarak güncellendi.", "success")
     return redirect(back)
+
+
+def _invited_by(user_id):
+    row = Referral.query.filter_by(invited_id=user_id).first()
+    return db.session.get(User, row.referrer_id) if row else None
 
 
 @admin_bp.route("/kullanici/<int:user_id>")
