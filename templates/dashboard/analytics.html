@@ -52,10 +52,10 @@
 <div class="stats">
   <div class="stat"><div class="v">{{ summary.valid_count }}</div><div class="l">Geçerli sipariş</div></div>
   <div class="stat"><div class="v">{{ '%.1f'|format(summary.average_per_day) }}</div><div class="l">Günlük ortalama</div></div>
-  <div class="stat"><div class="v">{{ (summary.average_order_value)|para }}</div><div class="l">Ortalama sepet</div></div>
+  <div class="stat"><div class="v">{{ '%.2f'|format(summary.average_order_value) }} ₺</div><div class="l">Ortalama sepet</div></div>
   <div class="stat"><div class="v">{{ summary.best_day.name if summary.best_day else '—' }}</div><div class="l">En yoğun gün</div></div>
   <div class="stat"><div class="v">{{ summary.best_hour.label if summary.best_hour else '—' }}</div><div class="l">En yoğun saat</div></div>
-  <div class="stat"><div class="v">{{ (summary.valid_total)|para }}</div><div class="l">Geçerli satış</div></div>
+  <div class="stat"><div class="v">{{ '%.2f'|format(summary.valid_total) }} ₺</div><div class="l">Geçerli satış</div></div>
 </div>
 
 <div class="analytics-insight">
@@ -90,7 +90,7 @@
           <div class="weekday-track">
             <span class="weekday-fill" style="height:{{ row.bar }}%"></span>
           </div>
-          <span class="weekday-label">{{ row.short }}</span>
+          <span class="weekday-label">{{ row.name[:3] }}</span>
         </div>
         {% endfor %}
       </div>
@@ -150,11 +150,11 @@
     <div class="inline">
       <div class="total-box">
         <span>Bu hafta · {{ current_week.count }}</span>
-        <strong>{{ (current_week.total)|para }}</strong>
+        <strong>{{ '%.2f'|format(current_week.total) }} ₺</strong>
       </div>
       <div class="total-box">
         <span>Geçen hafta · {{ previous_week.count }}</span>
-        <strong>{{ (previous_week.total)|para }}</strong>
+        <strong>{{ '%.2f'|format(previous_week.total) }} ₺</strong>
       </div>
     </div>
   </div>
@@ -205,9 +205,9 @@
           <br><span class="muted">- {{ row.previous.label }}</span>
         </td>
         <td data-label="Bu hafta">
-          {% if row.current %}{{ row.current.count }} · {{ (row.current.total)|para }}{% else %}—{% endif %}
+          {% if row.current %}{{ row.current.count }} · {{ '%.2f'|format(row.current.total) }} ₺{% else %}—{% endif %}
         </td>
-        <td data-label="Geçen hafta">{{ row.previous.count }} · {{ (row.previous.total)|para }}</td>
+        <td data-label="Geçen hafta">{{ row.previous.count }} · {{ '%.2f'|format(row.previous.total) }} ₺</td>
         <td data-label="Platform dağılımı">
           {% if row.current %}Bu: {{ row.current.platforms }}<br>{% endif %}
           Geçen: {{ row.previous.platforms }}
@@ -231,7 +231,7 @@
         </div>
         <div class="analytics-bar"><span style="width:{{ row.bar }}%"></span></div>
         <div class="analytics-row-meta">
-          <span>{{ row.count }} sipariş · {{ (row.total)|para }}</span>
+          <span>{{ row.count }} sipariş · {{ '%.2f'|format(row.total) }} ₺</span>
           {% if row.top_platform %}<span>{{ platform_label(row.top_platform) }} · ort. {{ '%.1f'|format(row.top_platform_average) }}</span>{% endif %}
         </div>
       </div>
@@ -252,8 +252,8 @@
         </div>
         <div class="analytics-bar green"><span style="width:{{ row.share }}%"></span></div>
         <div class="analytics-row-meta">
-          <span>{{ '%.1f'|format(row.share) }}% · {{ (row.total)|para }}</span>
-          <span>Ort. {{ (row.average)|para }}</span>
+          <span>{{ '%.1f'|format(row.share) }}% · {{ '%.2f'|format(row.total) }} ₺</span>
+          <span>Ort. {{ '%.2f'|format(row.average) }} ₺</span>
         </div>
       </div>
       {% endfor %}
@@ -285,7 +285,7 @@
   {% if hm.best %}
   <div class="heatmap-facts">
     <span><b>En yoğun:</b> {{ hm.best.day }} {{ '%02d'|format(hm.best.hour) }}:00 ({{ hm.best.count }} sipariş)</span>
-    <span><b>11:00 öncesi:</b> {{ hm.morning_count }} sipariş · {{ '%.0f'|format(hm.morning_share) }}% · {{ (hm.morning_total)|para }}</span>
+    <span><b>11:00 öncesi:</b> {{ hm.morning_count }} sipariş · {{ '%.0f'|format(hm.morning_share) }}% · {{ '%.0f'|format(hm.morning_total) }} ₺</span>
   </div>
   {% endif %}
   <div class="heatmap-scroll">
@@ -296,7 +296,7 @@
         <tr>
           <th>{{ row.short }}</th>
           {% for c in row.cells %}
-          <td class="hm-{{ c.level }}" title="{{ row.name }} {{ '%02d'|format(c.hour) }}:00 · {{ c.count }} sipariş · {{ (c.total)|para }} · haftada ort. {{ '%.1f'|format(c.per_week) }}">{{ c.count or '' }}</td>
+          <td class="hm-{{ c.level }}" title="{{ row.name }} {{ '%02d'|format(c.hour) }}:00 · {{ c.count }} sipariş · {{ '%.0f'|format(c.total) }} ₺ · haftada ort. {{ '%.1f'|format(c.per_week) }}">{{ c.count or '' }}</td>
           {% endfor %}
           <td class="hm-sum">{{ row.count }}</td>
         </tr>

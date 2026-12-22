@@ -177,7 +177,7 @@ def test_connection(merchant_id: str, username: str, service_key: str,
     try:
         since = datetime.utcnow() - timedelta(days=1)
         orders = get_open_orders(merchant_id, username, service_key, environment, since, override_base)
-        return True, f"Bağlantı doğrulandı ({len(orders)} sipariş okundu).", orders
+        return True, f"Baglanti dogrulandi ({len(orders)} siparis okundu).", orders
     except requests.exceptions.HTTPError as e:
         code = e.response.status_code if e.response is not None else "?"
         if code in (401, 403):
@@ -317,12 +317,12 @@ def format_new_order_message(order: dict) -> str:
         items = "  (Urun bilgisi yok)\n"
 
     msg = (
-        "🛒 <b>YENİ SİPARİŞ — Hepsiburada</b>\n"
+        "🛒 <b>YENI SIPARIS — Hepsiburada</b>\n"
         f"{'━'*28}\n"
-        f"📋 <b>Sipariş No:</b> #{html.escape(order_number(order) or '-')}\n"
-        f"👤 <b>Müşteri:</b> {html.escape(customer_name(order) or '-')}\n"
+        f"📋 <b>Siparis No:</b> #{html.escape(order_number(order) or '-')}\n"
+        f"👤 <b>Musteri:</b> {html.escape(customer_name(order) or '-')}\n"
         f"{'━'*28}\n"
-        f"📦 <b>Ürünler:</b>\n{items}"
+        f"📦 <b>Urunler:</b>\n{items}"
         f"{'━'*28}\n"
         f"💰 <b>Tutar:</b> {total_price(order):.2f} TL\n"
         f"🚚 <b>Kargo:</b> {html.escape(cargo_label(order))}\n"
@@ -335,11 +335,11 @@ def format_new_order_message(order: dict) -> str:
 
 def format_status_message(order: dict, current_status: str) -> str:
     return (
-        f"🔄 <b>Hepsiburada durum güncellendi</b>\n"
+        f"🔄 <b>Hepsiburada durum guncellendi</b>\n"
         f"{'━'*28}\n"
-        f"📋 <b>Sipariş No:</b> #{html.escape(order_number(order) or '-')}\n"
+        f"📋 <b>Siparis No:</b> #{html.escape(order_number(order) or '-')}\n"
         f"ℹ️ <b>Durum:</b> {html.escape(current_status or '-')}\n"
-        f"📦 <b>Ürünler:</b> {html.escape(summarize_items(order))}\n"
+        f"📦 <b>Urunler:</b> {html.escape(summarize_items(order))}\n"
         f"💰 <b>Tutar:</b> {total_price(order):.2f} TL\n"
     )
 
@@ -347,10 +347,10 @@ def format_status_message(order: dict, current_status: str) -> str:
 def format_cancel_message(order: dict) -> str:
     reason = str(order.get("cancelReasonCode") or order.get("cancelledBy") or "").strip()
     msg = (
-        f"❌ <b>SİPARİŞ İPTAL — Hepsiburada</b>\n"
+        f"❌ <b>SIPARIS IPTAL — Hepsiburada</b>\n"
         f"{'━'*28}\n"
-        f"📋 <b>Sipariş No:</b> #{html.escape(order_number(order) or '-')}\n"
-        f"📦 <b>Ürünler:</b> {html.escape(summarize_items(order))}\n"
+        f"📋 <b>Siparis No:</b> #{html.escape(order_number(order) or '-')}\n"
+        f"📦 <b>Urunler:</b> {html.escape(summarize_items(order))}\n"
         f"💰 <b>Tutar:</b> {total_price(order):.2f} TL\n"
     )
     if reason:

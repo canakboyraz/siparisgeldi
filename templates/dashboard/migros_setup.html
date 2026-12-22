@@ -14,7 +14,7 @@
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <div class="field">
         <label>Restoran API Key</label>
-        <input type="text" name="api_key" {{ 'required' if not (intg and intg._migros_api_key) }} placeholder="{{ 'Kayıtlı, değiştirmek için yeni değer gir' if intg and intg._migros_api_key else 'XApiKey degeri' }}">
+        <input type="text" name="api_key" {{ 'required' if not (intg and intg._migros_api_key) }} placeholder="{{ 'Kayitli, degistirmek icin yeni deger gir' if intg and intg._migros_api_key else 'XApiKey degeri' }}">
       </div>
       <div class="field">
         <label>Store (Restoran) ID</label>
@@ -74,12 +74,12 @@
       <form method="post" action="{{ url_for('dashboard.update_migros_store_status') }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="activate">
-        <button class="btn btn-primary" type="submit">Satışa aç</button>
+        <button class="btn btn-primary" type="submit">Satisa ac</button>
       </form>
       <form method="post" action="{{ url_for('dashboard.update_migros_store_status') }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="action" value="deactivate">
-        <button class="btn btn-danger" type="submit">Satışa kapat</button>
+        <button class="btn btn-danger" type="submit">Satisa kapat</button>
       </form>
     </div>
 

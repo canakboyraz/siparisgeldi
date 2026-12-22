@@ -276,9 +276,9 @@ def _send_yemeksepeti_async(app, user_id: int, payload: dict, cancelled: bool = 
                     user,
                     ys.format_cancelled(payload) if cancelled else ys.format_order_created(payload),
                     wa=[
-                        ("Sipariş iptal - Yemeksepeti" if cancelled else
-                         "TEST siparişi - Yemeksepeti" if payload.get("test") else
-                         "Yeni sipariş - Yemeksepeti"),
+                        ("Siparis iptal - Yemeksepeti" if cancelled else
+                         "TEST siparisi - Yemeksepeti" if payload.get("test") else
+                         "Yeni siparis - Yemeksepeti"),
                         fields["order_number"],
                         ys.summarize_items(payload),
                         f"{fields['total_price']:.2f} TL",
@@ -880,10 +880,6 @@ def _handle_getir_created(intg, user, payload):
         print(f"[GETIR] yeni siparis #{fields['order_number']} (user={intg.user_id})")
 
 
-def _is_cancel_notified(order) -> bool:
-    return any(order.is_status_notified(st) for st in ("Cancelled", "AdminCancelled", "AutoCancelled"))
-
-
 def _handle_getir_canceled(intg, user, payload):
     fields = getir.extract_order_fields(payload)
     ext_id = fields["external_id"]
@@ -892,15 +888,13 @@ def _handle_getir_canceled(intg, user, payload):
     ).first() if ext_id else None
 
     original_payload = None
-    already_notified = bool(order and _is_cancel_notified(order))
     if order:
         try:
             original_payload = json.loads(order.raw_json) if order.raw_json else None
         except (TypeError, ValueError):
             original_payload = None
         order.status = fields["status"] if fields["status"] in ("AdminCancelled", "AutoCancelled") else "Cancelled"
-        if not getir.products(original_payload or {}):
-            order.raw_json = json.dumps(payload, ensure_ascii=False)   # iptal bildirimi ürünleri taşımaz: asıl siparişi sakla
+        order.raw_json = json.dumps(payload, ensure_ascii=False)
         order.mark_status_notified(order.status)
         db.session.commit()
     elif ext_id:
@@ -911,7 +905,7 @@ def _handle_getir_canceled(intg, user, payload):
         db.session.add(order)
         db.session.commit()
 
-    if intg.notify_cancel and not already_notified:
+    if intg.notify_cancel:
         amount = f"{(order.total_price if order else fields['total_price']):.2f} ₺"
         items = getir.summarize_items(original_payload or payload)
         send_to_user(user, getir.format_order_canceled(payload, original_payload),

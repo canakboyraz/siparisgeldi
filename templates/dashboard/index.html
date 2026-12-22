@@ -2,7 +2,7 @@
 {% set active = 'home' %}
 {% block title %}Panel · SiparişGeldi{% endblock %}
 {% block panel %}
-{% from "_icons.html" import icon, pmark %}
+{% from "_icons.html" import icon %}
 {% macro platform_links(cls='') %}
   <a class="{{ cls }}" href="{{ url_for('dashboard.trendyolgo_setup') }}">Trendyol Go Yemek{{ icon('chevron', 16) }}</a>
   <a class="{{ cls }}" href="{{ url_for('dashboard.trendyolgo_market_setup') }}">Trendyol Go Market{{ icon('chevron', 16) }}</a>
@@ -14,8 +14,8 @@
 
 <div class="page-head">
   <div>
-    <h1>{{ hero.greeting }}, {{ current_user.name }}</h1>
-    <p class="muted page-sub">{{ hero.date }}</p>
+    <h1>Merhaba, {{ current_user.name }}</h1>
+    <p class="muted page-sub">Bugünün özeti</p>
   </div>
   <div class="inline">
     {% if integrations and not current_user.is_demo %}
@@ -24,75 +24,22 @@
       <button class="btn btn-ghost" type="submit">{{ icon('send', 16) }}Test raporu gönder</button>
     </form>
     {% endif %}
-    {% if integrations %}<a class="btn btn-primary" href="{{ url_for('dashboard.active_orders') }}">{{ icon('bolt', 16) }}Aktif siparişler</a>{% else %}<a class="btn btn-primary" href="#platformlar">{{ icon('plus', 16) }}Platform bağla</a>{% endif %}
+    <a class="btn btn-primary" href="#platformlar">{{ icon('plus', 16) }}Platform bağla</a>
   </div>
 </div>
-
-<section class="hero-day" aria-label="Bugünün cirosu">
-  <div class="hd-main">
-    <div class="hd-label">Bugünkü ciro</div>
-    <div class="hd-total">{{ hero.total|para }}</div>
-    {% if hero.change is not none %}
-    <div class="hd-change {{ 'is-up' if hero.change >= 0 else 'is-down' }}"><b>{{ '▲' if hero.change >= 0 else '▼' }} {% if hero.change >= 300 %}{{ '%.0f'|format(hero.change / 100 + 1) }} katı{% else %}%{{ '%.0f'|format(hero.change|abs) }}{% endif %}</b> geçen {{ hero.last_name }} bu saatte {{ tl_amount(hero.last_now) }} idi</div>
-    {% elif hero.has_last %}
-    <div class="hd-change">Geçen {{ hero.last_name }} bu saatte henüz satış yoktu</div>
-    {% else %}
-    <div class="hd-change">Geçen {{ hero.last_name }} satış kaydı yok</div>
-    {% endif %}
-    {% if hero.target %}
-    <div class="hd-goal {{ 'is-done' if hero.target_pct >= 100 }}">
-      <div class="hd-goal-row"><span>{{ 'Hedef tamam!' if hero.target_pct >= 100 else 'Hedefe ' ~ tl_amount(hero.target_left) ~ ' kaldı' }}</span><b>%{{ '%.0f'|format(hero.target_pct) }}</b></div>
-      <div class="hd-goal-bar" role="progressbar" aria-valuenow="{{ hero.target_pct|round|int }}" aria-valuemin="0" aria-valuemax="100" aria-label="Günlük hedef"><i style="width:{{ '%.1f'|format(hero.target_pct) }}%"></i></div>
-    </div>
-    {% endif %}
-    {% if not current_user.is_demo %}
-    <details class="hd-target">
-      <summary>{{ icon('target', 15) }}{{ 'Hedefi değiştir (' ~ tl_amount(hero.target) ~ ')' if hero.target else 'Günlük hedef koy' }}</summary>
-      <form method="post" action="{{ url_for('dashboard.daily_target') }}">
-        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-        <label class="sr-only" for="hd-target">Günlük ciro hedefi (TL)</label>
-        <input id="hd-target" type="text" name="target" inputmode="decimal" placeholder="Örn. 5.000" value="{{ hero.target or '' }}">
-        <button class="btn btn-sm" type="submit">Kaydet</button>
-      </form>
-      <small>Boş bırakıp kaydedersen hedef kalkar.</small>
-    </details>
-    {% endif %}
-  </div>
-  {% if hero.has_chart %}
-  <figure class="hd-chart" data-chart='{{ {"today": hero.today, "last": hero.last, "first": hero.first}|tojson }}'>
-    <figcaption><span class="hd-key is-today">Bugün</span><span class="hd-key is-last">Geçen {{ hero.last_name }}</span></figcaption>
-    <div class="hd-plot">
-      <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Saat saat biriken ciro: bugün {{ hero.total|para }}, geçen {{ hero.last_name }} gün sonu {{ hero.last_total|para }}">
-        <line class="hd-base" x1="0" y1="150" x2="600" y2="150"/>
-        {% if hero.area %}<path class="hd-area" d="{{ hero.area }}"/>{% endif %}
-        {% if hero.last_line %}<path class="hd-last" d="{{ hero.last_line }}"/>{% endif %}
-        {% if hero.line %}<path class="hd-line" d="{{ hero.line }}"/>{% endif %}
-      </svg>
-      {% if hero.dot %}<span class="hd-dot" style="left:{{ '%.2f'|format(hero.dot[0] / 6) }}%;top:{{ '%.2f'|format(hero.dot[1] / 1.5) }}%"></span>{% endif %}
-      <span class="hd-cross" hidden></span><div class="hd-tip" hidden></div>
-    </div>
-    <div class="hd-axis" aria-hidden="true">{% for h in [hero.first, 12, 16, 20, 24] if h == hero.first or h > hero.first + 1 %}<span style="left:{{ '%.2f'|format((h - hero.first) / (24 - hero.first) * 100) }}%">{{ '%02d'|format(h % 24) }}</span>{% endfor %}</div>
-  </figure>
-  {% endif %}
-</section>
 
 <div class="stats today-stats">
   <div class="stat"><div class="v">{{ today_stats.orders }}</div><div class="l">Bugün sipariş</div></div>
-  <div class="stat"><div class="v">{{ tl_amount(today_stats.revenue / today_stats.orders) if today_stats.orders else '—' }}</div><div class="l">Ortalama sepet</div></div>
+  <div class="stat"><div class="v">{{ tl_amount(today_stats.revenue) }}</div><div class="l">Bugün ciro</div></div>
   <a class="stat stat-link {{ 'is-hot' if today_stats.active else '' }}" href="{{ url_for('dashboard.active_orders') }}"><div class="v">{{ today_stats.active }}</div><div class="l">Aktif sipariş</div></a>
-  {% if today_profit is not none and show_loss_details %}
-  <a class="stat stat-link" href="{{ url_for('dashboard.product_costs') }}"><div class="v {{ 'text-danger' if today_profit < 0 }}">{{ tl_amount(today_profit) }}</div><div class="l">Tahmini kâr · aylık giderler hariç</div></a>
-  {% else %}
   <a class="stat stat-link" href="{{ url_for('dashboard.subscription') }}"><div class="v">{{ ('Deneme' if current_user.is_trial_active else 'Pro') if is_pro_user() else 'Ücretsiz' }}</div><div class="l">Plan · {{ integrations|selectattr('is_active')|list|length }} aktif platform</div></a>
-  {% endif %}
 </div>
 {% if today_stats.platforms|length > 1 or (today_stats.platforms and today_stats.orders) %}
 <div class="card today-platforms" aria-label="Bugün platformlara göre">
-  <div class="tp-head"><span class="card-title" style="margin:0">Platformlar</span><span class="muted">Bugün · iptal ve iadeler hariç</span></div>
+  <div class="tp-head"><span class="card-title" style="margin:0">Bugün platformlara göre</span><span class="muted">Anlık · iptal ve iadeler hariç</span></div>
   <div class="tp-grid">
     {% for p in today_stats.platforms %}
-    <div class="tp-row {{ platform_mark(p.platform)[1] }} {{ 'is-zero' if not p.orders }}">
-      {{ pmark(p.platform, 'is-lg') }}
+    <div class="tp-row {{ 'is-zero' if not p.orders }}">
       <div class="tp-name"><strong>{{ platform_label(p.platform) }}</strong><span class="muted">{{ p.orders }} sipariş{% if p.orders %} · ort. {{ tl_amount(p.avg) }}{% endif %}</span></div>
       <div class="tp-val"><strong>{{ tl_amount(p.revenue) }}</strong><span class="muted">%{{ '%.0f'|format(p.share) }}</span></div>
       <div class="tp-bar" aria-hidden="true"><i style="width:{{ '%.1f'|format(p.share) }}%"></i></div>
@@ -202,7 +149,7 @@ c.querySelector('[data-onboarding-close]').addEventListener('click',function(){c
       {% for intg in integrations %}
       <div class="row">
         <div class="inline">
-          {{ pmark(intg.platform) }}<span class="status-dot {{ 'on' if intg.is_active else 'off' }}" aria-hidden="true"></span>
+          <span class="status-dot {{ 'on' if intg.is_active else 'off' }}" aria-hidden="true"></span>
           <strong>{{ platform_label(intg.platform) }}</strong>
           {% if intg.last_error %}<span class="badge red">Bağlantı hatası</span>{% elif not intg.is_active %}<span class="badge gray">Duraklatıldı</span>{% endif %}
         </div>
@@ -230,7 +177,6 @@ c.querySelector('[data-onboarding-close]').addEventListener('click',function(){c
     {% if recent_orders %}
       {% for o in recent_orders %}
       <a class="row row-link" href="{{ url_for('dashboard.order_detail', order_id=o.id) }}">
-        {{ pmark(o.platform) }}
         <div class="row-main">
           <strong>#{{ o.order_number or o.external_id }}</strong>
           <span class="muted">{{ platform_label(o.platform) }}{% if o.created_at %} · {{ (o.created_at|yerel).strftime('%H:%M') }}{% endif %}</span>
@@ -247,27 +193,4 @@ c.querySelector('[data-onboarding-close]').addEventListener('click',function(){c
     {% endif %}
   </div>
 </div>
-<script>
-(function () {
-  var fig = document.querySelector(".hd-chart"); if (!fig) return;
-  var data = JSON.parse(fig.getAttribute("data-chart")), plot = fig.querySelector(".hd-plot"),
-      cross = fig.querySelector(".hd-cross"), tip = fig.querySelector(".hd-tip"), span = 24 - data.first;
-  function at(series, h) { var v = null; series.forEach(function (p) { if (p[0] <= h + 0.001) v = p[1]; }); return v; }
-  function tl(v) { return Math.round(v).toLocaleString("tr-TR") + " TL"; }
-  function show(e) {
-    var r = plot.getBoundingClientRect(), x = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    var h = Math.round(data.first + x * span), end = data.today[data.today.length - 1][0];
-    cross.style.left = tip.style.left = ((h - data.first) / span * 100) + "%";
-    tip.classList.toggle("is-left", x > 0.6);
-    tip.textContent = "";
-    [[("0" + (h % 24)).slice(-2) + ":00'a kadar", "t"], ["Bugün  " + (h <= end ? tl(at(data.today, h) || 0) : "—"), ""],
-     ["Geçen hafta  " + tl(at(data.last, h) || 0), ""]].forEach(function (row) {
-      var d = document.createElement("div"); d.textContent = row[0]; if (row[1]) d.className = "hd-tip-t"; tip.appendChild(d);
-    });
-    cross.hidden = tip.hidden = false;
-  }
-  plot.addEventListener("pointermove", show); plot.addEventListener("pointerdown", show);
-  plot.addEventListener("pointerleave", function () { cross.hidden = tip.hidden = true; });
-})();
-</script>
 {% endblock %}

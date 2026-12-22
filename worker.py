@@ -21,14 +21,12 @@ from models import Integration, Order, User, AppState
 from integrations import getir, hepsiburada as hb, trendyol_marketplace as tmp, trendyolgo as tgo, yemeksepeti as ys
 from notifications import telegram
 from notifications.dispatcher import send_to_user
-from utils import MONTHS_TR, claim_refunds, status_label
+from utils import status_label
 
 log = logging.getLogger("worker")
 
 TURKEY_TZ = pytz.timezone("Europe/Istanbul")
-# Varsayılan tolerans 1 saniyedir: iş havuzu o an doluysa günlük/haftalık rapor sessizce atlanırdı.
-scheduler = BackgroundScheduler(timezone=TURKEY_TZ,
-                                job_defaults={"misfire_grace_time": 15 * 60, "coalesce": True})
+scheduler = BackgroundScheduler(timezone=TURKEY_TZ)
 
 TGO_UNACCEPTED_ALERT_STATUS = "UNACCEPTED_2MIN"
 TGO_FOOD_PLATFORM = "trendyolgo"
@@ -373,7 +371,7 @@ def _process_tgo_legacy(intg):
                 db.session.commit()
                 amount = f"{order_data.get('totalPrice', 0) or 0:.2f} ₺"
                 send_to_user(user, _format_unaccepted_tgo_message(order_data),
-                             wa=["Acil: sipariş kabul edilmedi", str(order_number),
+                             wa=["Acil: siparis kabul edilmedi", str(order_number),
                                  tgo.summarize_items(order_data), amount],
                              source="trendyolgo")
                 print(f"[TGO] ⚠️ #{order_number} 2 dk kabul edilmedi (user={intg.user_id})")
@@ -418,13 +416,13 @@ def _format_unaccepted_tgo_message(order: dict) -> str:
     eta = order.get("eta", "-")
     items = tgo.summarize_items(order)
     return (
-        "⚠️ <b>ACİL: SİPARİŞ HÂLÂ KABUL EDİLMEDİ</b>\n"
+        "⚠️ <b>ACIL: SIPARIS HALA KABUL EDILMEDI</b>\n"
         f"{'━'*28}\n"
-        f"📋 <b>Sipariş No:</b> #{order_number}\n"
-        "⏱️ <b>Bekleme:</b> 2 dakikayı geçti\n"
-        f"🛍️ <b>Ürünler:</b> {items}\n"
+        f"📋 <b>Siparis No:</b> #{order_number}\n"
+        "⏱️ <b>Bekleme:</b> 2 dakikayi gecti\n"
+        f"🛍️ <b>Urunler:</b> {items}\n"
         f"💰 <b>Tutar:</b> {total_price:.2f} ₺\n"
-        f"⏱️ <b>Süre:</b> {eta}\n"
+        f"⏱️ <b>Sure:</b> {eta}\n"
         f"{'━'*28}\n"
         "TrendyolGo panelinden veya uygulamadan hemen kontrol edin."
     )
@@ -615,9 +613,7 @@ def _send_period_report(intg, kind: str, period_label: str, orders):
     # Ciro, brüt toplamdan iptal ve iadeler çıkarılarak hesaplanır. `active`
     # listesi ürün özetinde kullanılmaya devam eder; tutar hesabı bu formülle
     # raporun iade toplamını kesin olarak yansıtmasını sağlar.
-    # Trendyol Go iadesi ayrı kayıttır; asıl sipariş "teslim edildi" kaldığı için ayrıca düşülür.
-    claimed_back = sum(amount for _o, amount in claim_refunds(active, refunded))
-    revenue = max(0.0, gross_revenue - cancelled_total - refunded_total - claimed_back)
+    revenue = max(0.0, gross_revenue - cancelled_total - refunded_total)
     products  = _aggregate_products(active)
     label = {
         TGO_FOOD_PLATFORM: "Trendyol Go",
@@ -763,7 +759,7 @@ def send_monthly_reports(app):
         last_month_end = first_this
         prev = last_month_end - timedelta(days=1)
         start = TURKEY_TZ.localize(datetime(prev.year, prev.month, 1))
-        label = f"{MONTHS_TR[start.month]} {start.year}"
+        label = start.strftime('%B %Y')
         for intg in Integration.query.filter_by(is_active=True).all():
             if not getattr(intg, "notify_monthly_report", True):
                 continue
@@ -846,20 +842,11 @@ def _process_tgo(intg):
     user = db.session.get(User, intg.user_id)
     processed = 0
 
-    failed = None
     for order_data in orders:
-        try:
-            _upsert_tgo_order(intg, user, order_data)
-            processed += 1
-        except Exception as exc:  # noqa: BLE001 — bozuk tek sipariş arkasındakileri engellemesin
-            db.session.rollback()
-            failed = exc
-            log.exception("[TGO] sipariş işlenemedi user=%s no=%s", intg.user_id,
-                          order_data.get("orderNumber") if isinstance(order_data, dict) else "?")
+        _upsert_tgo_order(intg, user, order_data)
+        processed += 1
 
     _process_tgo_claims(intg, user, service)
-    if failed is not None and not processed:
-        raise failed
     return processed
 
 
@@ -916,14 +903,14 @@ def _upsert_tgo_order(intg, user, order_data: dict):
         db.session.commit()
 
         if current_status in tgo.CANCEL_STATUSES:
-            _notify_tgo_problem(intg, user, order_data, "Sipariş iptal", amount)
+            _notify_tgo_problem(intg, user, order_data, "Siparis iptal", amount)
         elif current_status in tgo.REFUND_STATUSES:
-            _notify_tgo_problem(intg, user, order_data, "Sipariş iade", amount)
+            _notify_tgo_problem(intg, user, order_data, "Siparis iade", amount)
         elif intg.notify_new_order:
             send_to_user(
                 user,
                 tgo.format_new_order_message(order_data),
-                wa=[f"Yeni sipariş - {_tgo_platform_label(intg.platform)}", order_number, tgo.summarize_items(order_data), amount],
+                wa=[f"Yeni siparis - {_tgo_platform_label(intg.platform)}", order_number, tgo.summarize_items(order_data), amount],
                 source=intg.platform,
             )
         return
@@ -942,7 +929,7 @@ def _upsert_tgo_order(intg, user, order_data: dict):
         send_to_user(
             user,
             _format_unaccepted_tgo_message(order_data),
-            wa=["Acil: sipariş kabul edilmedi", order_number, tgo.summarize_items(order_data), amount],
+            wa=["Acil: siparis kabul edilmedi", order_number, tgo.summarize_items(order_data), amount],
             source=intg.platform,
         )
         return
@@ -954,13 +941,13 @@ def _upsert_tgo_order(intg, user, order_data: dict):
     if current_status in tgo.CANCEL_STATUSES:
         existing.mark_status_notified(current_status)
         db.session.commit()
-        _notify_tgo_problem(intg, user, order_data, "Sipariş iptal", amount)
+        _notify_tgo_problem(intg, user, order_data, "Siparis iptal", amount)
         return
 
     if current_status in tgo.REFUND_STATUSES:
         existing.mark_status_notified(current_status)
         db.session.commit()
-        _notify_tgo_problem(intg, user, order_data, "Sipariş iade", amount)
+        _notify_tgo_problem(intg, user, order_data, "Siparis iade", amount)
         return
 
     if intg.notify_status_change:
@@ -1092,7 +1079,7 @@ def _notify_tgo_claim(user, claim: dict, amount: float, platform: str = TGO_FOOD
     send_to_user(
         user,
         tgo.format_claim_message(claim),
-        wa=[f"Sipariş iade - {_tgo_platform_label(platform)}", tgo.claim_order_number(claim) or tgo.claim_external_id(claim),
+        wa=[f"Siparis iade - {_tgo_platform_label(platform)}", tgo.claim_order_number(claim) or tgo.claim_external_id(claim),
             tgo.claim_items_summary(claim), f"{amount:.2f} TL"],
         source=platform,
     )

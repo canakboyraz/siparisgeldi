@@ -18,15 +18,15 @@
       <div class="field">
         <label>Store ID (Sube ID)</label>
         <input type="text" name="store_id" value="{{ intg.tgo_store_id or '' if intg else '' }}" placeholder="Restoran/Sube ID">
-        <p class="hint">Restoranı satışa açma/kapatma işlemleri için gereklidir.</p>
+        <p class="hint">Restorani satisa acma/kapatma islemleri icin gereklidir.</p>
       </div>
       <div class="field">
         <label>API Key</label>
-        <input type="text" name="api_key" {{ 'required' if not (intg and intg._tgo_api_key) }} placeholder="{{ 'Kayıtlı, değiştirmek için yeni değer gir' if intg and intg._tgo_api_key else 'API Key' }}">
+        <input type="text" name="api_key" {{ 'required' if not (intg and intg._tgo_api_key) }} placeholder="{{ 'Kayitli, degistirmek icin yeni deger gir' if intg and intg._tgo_api_key else 'API Key' }}">
       </div>
       <div class="field">
         <label>API Secret</label>
-        <input type="password" name="api_secret" {{ 'required' if not (intg and intg._tgo_api_secret) }} placeholder="{{ 'Kayıtlı, değiştirmek için yeni değer gir' if intg and intg._tgo_api_secret else 'API Secret' }}">
+        <input type="password" name="api_secret" {{ 'required' if not (intg and intg._tgo_api_secret) }} placeholder="{{ 'Kayitli, degistirmek icin yeni deger gir' if intg and intg._tgo_api_secret else 'API Secret' }}">
       </div>
       <button class="btn btn-primary btn-lg" type="submit">Bağlantıyı test et &amp; kaydet</button>
     </form>
@@ -38,7 +38,7 @@
     <form method="post" action="{{ url_for('dashboard.check_trendyolgo_now') }}" style="margin:.7rem 0 1rem">
       <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="platform" value="trendyolgo">
-      <button class="btn btn-ghost" type="submit">Şimdi sipariş kontrol et</button>
+      <button class="btn btn-ghost" type="submit">Simdi siparis kontrol et</button>
     </form>
     <div class="card-title" style="font-size:.95rem;margin-top:.4rem">Restoran satis durumu</div>
     <div class="inline" style="margin:.7rem 0 1rem">
@@ -46,13 +46,13 @@
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="platform" value="trendyolgo">
         <input type="hidden" name="action" value="open">
-        <button class="btn btn-primary" type="submit" {% if not intg.tgo_store_id %}disabled title="Store ID girilmemiş"{% endif %}>Satışa aç</button>
+        <button class="btn btn-primary" type="submit" {% if not intg.tgo_store_id %}disabled title="Store ID girilmemis"{% endif %}>Satisa ac</button>
       </form>
       <form method="post" action="{{ url_for('dashboard.update_trendyolgo_store_status') }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="platform" value="trendyolgo">
         <input type="hidden" name="action" value="close">
-        <button class="btn btn-danger" type="submit" {% if not intg.tgo_store_id %}disabled title="Store ID girilmemiş"{% endif %}>Satışa kapat</button>
+        <button class="btn btn-danger" type="submit" {% if not intg.tgo_store_id %}disabled title="Store ID girilmemis"{% endif %}>Satisa kapat</button>
       </form>
     </div>
     <form method="post" action="{{ url_for('dashboard.update_notifications', intg_id=intg.id) }}">

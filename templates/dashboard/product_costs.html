@@ -12,53 +12,53 @@
   <div class="table-wrap"><table><thead><tr><th>Tarih</th><th>Sipariş</th><th>Ciro</th><th>Maliyet</th><th>Komisyon</th><th>Diğer gider</th><th>Reklam</th><th>Aylık gider</th><th>Tahmini kâr</th><th>Günlük kâr</th><th>Marj</th></tr></thead><tbody>
   {% for row in daily_rows %}
   <tr><td colspan="11" style="padding:0"><details class="daily-detail">
-    <summary><span>{{ row.date.strftime('%d.%m.%Y') }}</span><span>{{ row.orders }}</span><span>{{ (row.revenue)|para }}</span><span>{{ (row.cost)|para }}</span><span>{{ (row.commission)|para }}</span><span>{{ (row.other_expense)|para }}</span><span>{{ (row.advertising_expense)|para }}</span><span>{{ (row.monthly_expense)|para }}</span><strong class="{{ 'text-danger' if row.estimated_profit < 0 else '' }}">{{ (row.estimated_profit)|para }}</strong><strong class="{{ 'text-danger' if row.profit < 0 else '' }}">{{ (row.profit)|para }}</strong><span>%{{ '%.1f'|format(row.margin) }}</span></summary>
+    <summary><span>{{ row.date.strftime('%d.%m.%Y') }}</span><span>{{ row.orders }}</span><span>{{ '%.2f'|format(row.revenue) }} TL</span><span>{{ '%.2f'|format(row.cost) }} TL</span><span>{{ '%.2f'|format(row.commission) }} TL</span><span>{{ '%.2f'|format(row.other_expense) }} TL</span><span>{{ '%.2f'|format(row.advertising_expense) }} TL</span><span>{{ '%.2f'|format(row.monthly_expense) }} TL</span><strong class="{{ 'text-danger' if row.estimated_profit < 0 else '' }}">{{ '%.2f'|format(row.estimated_profit) }} TL</strong><strong class="{{ 'text-danger' if row.profit < 0 else '' }}">{{ '%.2f'|format(row.profit) }} TL</strong><span>%{{ '%.1f'|format(row.margin) }}</span></summary>
     <div class="daily-breakdown">
       <div class="muted">Günün maliyet ve kârlılık özeti</div>
       <div class="daily-breakdown-grid">
-        <div><span>Ciro</span><strong>{{ (row.revenue)|para }}</strong></div>
-        <div><span>Ürün maliyeti</span><strong>{{ (row.cost)|para }}</strong></div>
-        <div><span>Komisyon</span><strong>{{ (row.commission)|para }}</strong></div>
-        <div><span>Diğer gider</span><strong>{{ (row.other_expense)|para }}</strong></div>
-        <div><span>Reklam</span><strong>{{ (row.advertising_expense)|para }}</strong></div>
-        <div><span>Aylık gider</span><strong>{{ (row.monthly_expense)|para }}</strong></div>
-        <div><span>Toplam gider</span><strong>{{ (row.other_expense + row.advertising_expense + row.monthly_expense)|para }}</strong></div>
-        <div><span>Günlük kâr</span><strong>{{ (row.profit)|para }}</strong></div>
-        <div><span>Tahmini kâr</span><strong>{{ (row.estimated_profit)|para }}</strong></div>
+        <div><span>Ciro</span><strong>{{ '%.2f'|format(row.revenue) }} TL</strong></div>
+        <div><span>Ürün maliyeti</span><strong>{{ '%.2f'|format(row.cost) }} TL</strong></div>
+        <div><span>Komisyon</span><strong>{{ '%.2f'|format(row.commission) }} TL</strong></div>
+        <div><span>Diğer gider</span><strong>{{ '%.2f'|format(row.other_expense) }} TL</strong></div>
+        <div><span>Reklam</span><strong>{{ '%.2f'|format(row.advertising_expense) }} TL</strong></div>
+        <div><span>Aylık gider</span><strong>{{ '%.2f'|format(row.monthly_expense) }} TL</strong></div>
+        <div><span>Toplam gider</span><strong>{{ '%.2f'|format(row.other_expense + row.advertising_expense + row.monthly_expense) }} TL</strong></div>
+        <div><span>Günlük kâr</span><strong>{{ '%.2f'|format(row.profit) }} TL</strong></div>
+        <div><span>Tahmini kâr</span><strong>{{ '%.2f'|format(row.estimated_profit) }} TL</strong></div>
       </div>
       {% if row.other_expense_details or row.advertising_expense_details or row.monthly_expense_details %}
       <div class="daily-subtitle">Gider detayları</div>
       <table class="expense-detail-table"><thead><tr><th>Tür</th><th>Gider</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody>
-      {% for item in row.other_expense_details %}<tr><td>Diğer gider</td><td>{{ item.name }}</td><td>{{ item.description }}</td><td>{{ (item.amount)|para }}</td></tr>{% endfor %}
-      {% for item in row.advertising_expense_details %}<tr><td>Reklam</td><td>{{ item.name }}</td><td>Günlük reklam gideri</td><td>{{ (item.amount)|para }}</td></tr>{% endfor %}
-      {% for item in row.monthly_expense_details %}<tr><td>Aylık gider</td><td>{{ item.name }}</td><td>Ayın günlerine eşit pay</td><td>{{ (item.amount)|para }}</td></tr>{% endfor %}
+      {% for item in row.other_expense_details %}<tr><td>Diğer gider</td><td>{{ item.name }}</td><td>{{ item.description }}</td><td>{{ '%.2f'|format(item.amount) }} TL</td></tr>{% endfor %}
+      {% for item in row.advertising_expense_details %}<tr><td>Reklam</td><td>{{ item.name }}</td><td>Günlük reklam gideri</td><td>{{ '%.2f'|format(item.amount) }} TL</td></tr>{% endfor %}
+      {% for item in row.monthly_expense_details %}<tr><td>Aylık gider</td><td>{{ item.name }}</td><td>Ayın günlerine eşit pay</td><td>{{ '%.2f'|format(item.amount) }} TL</td></tr>{% endfor %}
       </tbody></table>
       {% endif %}
       {% if row.platform_orders %}
       <div class="daily-subtitle">Platform dağılımı</div>
       <table><thead><tr><th>Platform</th><th>Sipariş</th><th>Ciro</th><th>Komisyon</th></tr></thead><tbody>
-      {% for platform, count in row.platform_orders.items() %}<tr><td>{{ platform_label(platform) }}</td><td>{{ count }}</td><td>{{ (row.platform_revenue.get(platform, 0))|para }}</td><td>{{ (row.platform_revenue.get(platform, 0) * commissions.get(platform, 0) / 100)|para }}</td></tr>{% endfor %}
+      {% for platform, count in row.platform_orders.items() %}<tr><td>{{ platform_label(platform) }}</td><td>{{ count }}</td><td>{{ '%.2f'|format(row.platform_revenue.get(platform, 0)) }} TL</td><td>{{ '%.2f'|format(row.platform_revenue.get(platform, 0) * commissions.get(platform, 0) / 100) }} TL</td></tr>{% endfor %}
       </tbody></table>
       {% endif %}
     </div>
-    <div class="daily-products"><div class="muted">Bu gün satılan ürünler</div><table><thead><tr><th>Ürün</th><th>Adet</th><th>Satış</th><th>Maliyet</th><th>Kâr</th></tr></thead><tbody>{% for product in row.products %}<tr><td>{{ product.name }}</td><td>{{ '%.2f'|format(product.quantity) }}</td><td>{{ (product.revenue)|para }}</td><td>{{ (product.cost)|para }}</td><td>{{ (product.profit)|para }}</td></tr>{% else %}<tr><td colspan="5" class="muted">Ürün detayı bulunamadı.</td></tr>{% endfor %}</tbody></table></div>
+    <div class="daily-products"><div class="muted">Bu gün satılan ürünler</div><table><thead><tr><th>Ürün</th><th>Adet</th><th>Satış</th><th>Maliyet</th><th>Kâr</th></tr></thead><tbody>{% for product in row.products %}<tr><td>{{ product.name }}</td><td>{{ '%.2f'|format(product.quantity) }}</td><td>{{ '%.2f'|format(product.revenue) }} TL</td><td>{{ '%.2f'|format(product.cost) }} TL</td><td>{{ '%.2f'|format(product.profit) }} TL</td></tr>{% else %}<tr><td colspan="5" class="muted">Ürün detayı bulunamadı.</td></tr>{% endfor %}</tbody></table></div>
   </details></td></tr>
   {% else %}<tr><td colspan="11" class="muted">Seçili dönemde sipariş veya gider bulunamadı.</td></tr>{% endfor %}</tbody>
   {% if daily_rows %}
   <tfoot><tr><td colspan="11" style="padding:0"><div class="daily-total">
-    <span>Toplam · {{ totals.days }} gün</span><span>{{ totals.orders }}</span><span>{{ (totals.revenue)|para }}</span><span>{{ (totals.cost)|para }}</span><span>{{ (totals.commission)|para }}</span><span>{{ (totals.other_expense)|para }}</span><span>{{ (totals.advertising_expense)|para }}</span><span>{{ (totals.monthly_expense)|para }}</span><strong class="{{ 'text-danger' if totals.estimated_profit < 0 }}">{{ (totals.estimated_profit)|para }}</strong><strong class="{{ 'text-danger' if totals.profit < 0 }}">{{ (totals.profit)|para }}</strong><span>%{{ '%.1f'|format(totals.margin) }}</span>
+    <span>Toplam · {{ totals.days }} gün</span><span>{{ totals.orders }}</span><span>{{ '%.2f'|format(totals.revenue) }} TL</span><span>{{ '%.2f'|format(totals.cost) }} TL</span><span>{{ '%.2f'|format(totals.commission) }} TL</span><span>{{ '%.2f'|format(totals.other_expense) }} TL</span><span>{{ '%.2f'|format(totals.advertising_expense) }} TL</span><span>{{ '%.2f'|format(totals.monthly_expense) }} TL</span><strong class="{{ 'text-danger' if totals.estimated_profit < 0 }}">{{ '%.2f'|format(totals.estimated_profit) }} TL</strong><strong class="{{ 'text-danger' if totals.profit < 0 }}">{{ '%.2f'|format(totals.profit) }} TL</strong><span>%{{ '%.1f'|format(totals.margin) }}</span>
   </div></td></tr></tfoot>
   {% endif %}
   </table></div>
   {% if daily_rows %}
   <div class="cost-totals" aria-label="Dönem toplamları">
-    <div class="is-main {{ 'is-neg' if totals.profit < 0 }}"><span>Toplam kâr</span><strong>{{ (totals.profit)|para }}</strong><small>Marj %{{ '%.1f'|format(totals.margin) }} · günlük ort. {{ (totals.avg_daily_profit)|para }}</small></div>
-    <div class="is-main"><span>Toplam ciro</span><strong>{{ (totals.revenue)|para }}</strong><small>{{ totals.orders }} sipariş · günlük ort. {{ (totals.avg_daily_revenue)|para }}</small></div>
-    <div><span>Ürün maliyeti</span><strong>{{ (totals.cost)|para }}</strong><small>Ciroya oranı %{{ '%.1f'|format(totals.cost / totals.revenue * 100 if totals.revenue else 0) }}</small></div>
-    <div><span>Komisyon</span><strong>{{ (totals.commission)|para }}</strong></div>
-    <div><span>Giderler</span><strong>{{ (totals.expense)|para }}</strong><small>Diğer {{ '%.0f'|format(totals.other_expense) }} · Reklam {{ '%.0f'|format(totals.advertising_expense) }} · Aylık {{ '%.0f'|format(totals.monthly_expense) }}</small></div>
-    <div class="{{ 'is-neg' if totals.estimated_profit < 0 }}"><span>Tahmini kâr</span><strong>{{ (totals.estimated_profit)|para }}</strong><small>Reklam ve aylık gider hariç · %{{ '%.1f'|format(totals.estimated_margin) }}</small></div>
-    <div><span>Ortalama sepet</span><strong>{{ (totals.avg_order)|para }}</strong></div>
+    <div class="is-main {{ 'is-neg' if totals.profit < 0 }}"><span>Toplam kâr</span><strong>{{ '%.2f'|format(totals.profit) }} TL</strong><small>Marj %{{ '%.1f'|format(totals.margin) }} · günlük ort. {{ '%.0f'|format(totals.avg_daily_profit) }} TL</small></div>
+    <div class="is-main"><span>Toplam ciro</span><strong>{{ '%.2f'|format(totals.revenue) }} TL</strong><small>{{ totals.orders }} sipariş · günlük ort. {{ '%.0f'|format(totals.avg_daily_revenue) }} TL</small></div>
+    <div><span>Ürün maliyeti</span><strong>{{ '%.2f'|format(totals.cost) }} TL</strong><small>Ciroya oranı %{{ '%.1f'|format(totals.cost / totals.revenue * 100 if totals.revenue else 0) }}</small></div>
+    <div><span>Komisyon</span><strong>{{ '%.2f'|format(totals.commission) }} TL</strong></div>
+    <div><span>Giderler</span><strong>{{ '%.2f'|format(totals.expense) }} TL</strong><small>Diğer {{ '%.0f'|format(totals.other_expense) }} · Reklam {{ '%.0f'|format(totals.advertising_expense) }} · Aylık {{ '%.0f'|format(totals.monthly_expense) }}</small></div>
+    <div class="{{ 'is-neg' if totals.estimated_profit < 0 }}"><span>Tahmini kâr</span><strong>{{ '%.2f'|format(totals.estimated_profit) }} TL</strong><small>Reklam ve aylık gider hariç · %{{ '%.1f'|format(totals.estimated_margin) }}</small></div>
+    <div><span>Ortalama sepet</span><strong>{{ '%.2f'|format(totals.avg_order) }} TL</strong></div>
   </div>
   {% endif %}
 </div>

@@ -84,14 +84,6 @@ def compute(user_id: int, start_day, end_day) -> dict:
         for line in _cost_product_lines(order.platform, _parse_raw_json(order.raw_json), aliases):
             add_line(order.platform, line["name"], line["quantity"], line["revenue"], order)
 
-    # Trendyol Go iadesi ayrı "claim:" kaydıdır; iade edilen tutar ciroya ve komisyona yazılmaz.
-    from utils import claim_refunds
-    valid = [o for o in orders if not _is_cancelled_order(o) and not _is_refunded_order(o)]
-    for order, amount in claim_refunds(valid, [o for o in orders if _is_refunded_order(o)]):
-        prow = platform_row(order.platform)
-        prow["revenue"] -= amount
-        prow["commission"] -= amount * rates.get(order.platform, 0) / 100
-
     for expense in per_order:
         if expense.platform == "genel":
             for prow in platforms.values():

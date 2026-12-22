@@ -13,7 +13,6 @@
       <a class="brand" href="{{ url_for('dashboard.index') }}"><span class="brand-mark" aria-hidden="true"></span>SiparişGeldi</a>
       <button class="sheet-close" type="button" data-nav-close aria-label="Menüyü kapat">{{ icon('x', 20) }}</button>
     </div>
-    <button class="nav-search" type="button" data-cmdk-open>{{ icon('search', 17) }}<span>Ara</span><kbd>Ctrl K</kbd></button>
     <nav>
       <a href="{{ url_for('dashboard.index') }}" class="{{ 'active' if request.endpoint=='dashboard.index' }}">{{ icon('home') }}<span>Panel</span></a>
       <a href="{{ url_for('dashboard.active_orders') }}" class="{{ 'active' if request.endpoint=='dashboard.active_orders' }}">{{ icon('bolt') }}<span>Aktif siparişler</span></a>
@@ -284,8 +283,6 @@
           soundEnabled = !soundEnabled;
           updateSoundButton();
           if (soundEnabled) playAlertSound();
-          fetch("{{ url_for('dashboard.order_sound') }}", {method: "POST", credentials: "same-origin",
-            headers: {"Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": "{{ csrf_token() }}"}, body: "on=" + (soundEnabled ? 1 : 0)}).catch(function () {});
         });
       }
       if (closeButton) closeButton.addEventListener("click", closeAlert);
@@ -427,17 +424,5 @@
       }, { passive: true });
     }
   })();
-</script>
-{% include "dashboard/_quick_search.html" %}
-<script>
-  /* Rapor filtreleri: tarih seçilince dönem kendiliğinden "Tarih aralığı" olur (aksi halde seçilen tarih yok sayılırdı). */
-  document.querySelectorAll("form.filters").forEach(function (form) {
-    var period = form.querySelector("select[name=period]");
-    if (!period || !period.querySelector("option[value=custom]")) return;
-    form.querySelectorAll("input[type=date]").forEach(function (input) {
-      input.addEventListener("change", function () { period.value = "custom"; });
-    });
-    period.addEventListener("change", function () { if (period.value !== "custom") form.submit(); });
-  });
 </script>
 {% endblock %}
