@@ -1923,18 +1923,6 @@ body:has(.qm){background:#FAF8F5}
 
 /* Ana panel · bugün platformlara göre */
 .today-platforms{margin-bottom:1rem;padding:1rem 1.1rem}
-.tp-head{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem}
-.tp-head .muted{font-size:.8rem}
-.tp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.75rem}
-.tp-row{display:grid;grid-template-columns:1fr auto;gap:.15rem .75rem;padding:.75rem .85rem;border:1px solid var(--line,#E2DED6);border-radius:12px}
-.tp-row.is-zero{opacity:.65}
-.tp-name,.tp-val{display:flex;flex-direction:column;min-width:0}
-.tp-name strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tp-val{text-align:right}
-.tp-val strong{font-size:1.15rem;font-variant-numeric:tabular-nums}
-.tp-name .muted,.tp-val .muted{font-size:.8rem}
-.tp-bar{grid-column:1/-1;height:6px;border-radius:999px;background:var(--surface-2,#F1EEE8);overflow:hidden;margin-top:.35rem}
-.tp-bar i{display:block;height:100%;background:var(--accent,#1E5B47);border-radius:inherit}
 
 /* QR menü · Garson çağır */
 .qm-call{margin-top:16px;position:relative;z-index:1}
@@ -2326,8 +2314,6 @@ button,input,select,textarea{font-family:inherit}
 .hd-axis span:first-child{transform:none}.hd-axis span:last-child{transform:translateX(-100%)}
 
 /* Platform satırları */
-.tp-row{grid-template-columns:auto 1fr auto;align-items:center;border-color:#E5E9E6}
-.tp-bar i{background:var(--pf,var(--basil))}
 .row > .pmark{margin-right:-.35rem}
 .row-link .row-main{flex:1}
 
@@ -2452,3 +2438,28 @@ body.is-kiosk .ticket-no{font-size:1.45rem}
   .ref-link,.ref-promo{flex-direction:column;align-items:stretch}
   .ref-wa{width:100%}
 }
+
+/* Bugün kartı: platform platform kıyas */
+.hd-split{grid-column:1/-1;order:3;border-top:1px solid rgba(255,255,255,.16);padding-top:1.1rem;min-width:0}
+.hd-split-head{display:flex;justify-content:space-between;align-items:baseline;gap:.2rem 1rem;flex-wrap:wrap;margin-bottom:.7rem}
+.hd-split-head h2{font-size:1.05rem;margin:0;color:#fff}
+.hd-split-head p{margin:0;font-size:.9rem;color:#DCEBE4}
+.hd-split-head b{color:#fff}
+.hd-split ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:.9rem 2rem}
+.hd-split li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.45rem .7rem;align-items:center}
+.hd-sp-name,.hd-sp-val{display:flex;flex-direction:column;min-width:0}
+.hd-sp-name strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd-sp-name span{font-size:.8rem;color:#C6DCD2}
+.hd-sp-val{align-items:flex-end;gap:.15rem}
+.hd-sp-val strong{font-variant-numeric:tabular-nums}
+.hd-chip{font-size:.78rem;font-weight:700;line-height:1.35;padding:.05rem .5rem;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
+.is-down .hd-chip{background:#FFE3DA;color:#8A2A10}
+.is-up .hd-chip{background:#D9F5E5;color:#14532F}
+.hd-sp-bar{grid-column:1/-1;position:relative;height:8px;border-radius:999px;background:rgba(255,255,255,.14)}
+.hd-sp-bar i{display:block;height:100%;border-radius:inherit;background:#DCEBE4}
+.is-down .hd-sp-bar i{background:#FF9A7E}
+.is-up .hd-sp-bar i{background:#8FE3B4}
+.hd-sp-bar em{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-3px;border-radius:2px;background:#fff;box-shadow:0 0 0 2px #1B4A3A}
+.hd-split-note{display:flex;align-items:center;gap:.5rem;margin:.85rem 0 0;font-size:.8rem;color:#C6DCD2}
+.hd-split-note em{flex:none;width:3px;height:14px;border-radius:2px;background:#fff}
+@media (max-width:860px){.hd-split{order:0}.hd-chart{order:1}}

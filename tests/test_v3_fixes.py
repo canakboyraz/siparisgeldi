@@ -191,6 +191,24 @@ class PanelTest(unittest.TestCase):
         self.assertEqual((hero["target_pct"], hero["target_left"]), (30, 700))
         self.assertEqual(hero["greeting"], "İyi günler")
 
+    def test_hero_splits_change_by_platform(self):
+        now = TURKEY_TZ.localize(datetime(2026, 12, 22, 23, 0))
+        start, _ = _utc_day_bounds(now.date(), now.date())
+        week = timedelta(days=7)
+        today = [self.order(1, 5000, platform="adisyo", when=start + timedelta(hours=14)),
+                 self.order(2, 900, platform="trendyolgo", when=start + timedelta(hours=14)),
+                 self.order(3, 700, platform="trendyolgo", status="Cancelled", when=start + timedelta(hours=15))]
+        self.order(4, 5200, platform="adisyo", when=start - week + timedelta(hours=14))
+        self.order(5, 6000, platform="trendyolgo", when=start - week + timedelta(hours=14))
+        self.order(6, 800, platform="trendyolgo", when=start - week + timedelta(hours=23, minutes=30))  # bu saatten sonra
+        with self.app.test_request_context(), mock.patch("routes.dashboard.current_user", self.user):
+            hero = _today_hero(today, None, now, ["trendyolgo", "migros"])
+        rows = {r["platform"]: r for r in hero["split"]["rows"]}
+        self.assertEqual((rows["adisyo"]["state"], rows["trendyolgo"]["state"], rows["migros"]["state"]), ("same", "down", "same"))
+        self.assertEqual((rows["trendyolgo"]["total"], rows["trendyolgo"]["last"], round(rows["trendyolgo"]["change"])), (900, 6000, -85))
+        self.assertEqual(hero["split"]["worst"]["platform"], "trendyolgo")
+        self.assertEqual(sum(r["total"] for r in rows.values()), hero["total"])
+
     def test_daily_target_and_sound_are_saved(self):
         self.client.post("/panel/hedef", data={"_csrf_token": "test", "target": "9.000"})
         self.assertEqual(_daily_target(self.user.id), 9000)

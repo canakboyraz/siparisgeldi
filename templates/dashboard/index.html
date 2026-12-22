@@ -58,6 +58,28 @@
     </details>
     {% endif %}
   </div>
+  {% if hero.split.rows|length > 1 %}
+  <div class="hd-split">
+    <div class="hd-split-head">
+      <h2>Platform platform</h2>
+      <p>{% if hero.split.worst %}En çok düşen: <b>{{ platform_label(hero.split.worst.platform) }}</b>, {{ tl_amount(-hero.split.worst.diff) }} eksik{% elif hero.split.best %}En çok artan: <b>{{ platform_label(hero.split.best.platform) }}</b>, {{ tl_amount(hero.split.best.diff) }} fazla{% elif hero.has_last %}Hepsi geçen {{ hero.last_name }} gibi{% endif %}</p>
+    </div>
+    <ul>
+      {% for r in hero.split.rows %}
+      <li class="{{ platform_mark(r.platform)[1] }} is-{{ r.state }}">
+        {{ pmark(r.platform) }}
+        <div class="hd-sp-name"><strong>{{ platform_label(r.platform) }}</strong><span>{{ r.orders }} sipariş{% if r.last_orders %}, geçen {{ hero.last_name }} {{ r.last_orders }}{% endif %}</span></div>
+        <div class="hd-sp-val"><strong>{{ tl_amount(r.total) }}</strong>
+          {% if r.change is none %}<span class="hd-chip">{{ 'Yeni satış' if r.total else 'Satış yok' }}</span>
+          {% elif r.state == 'same' %}<span class="hd-chip">Normal</span>
+          {% else %}<span class="hd-chip">{{ '▲' if r.state == 'up' else '▼' }} {% if r.change >= 300 %}{{ '%.0f'|format(r.change / 100 + 1) }} katı{% else %}%{{ '%.0f'|format(r.change|abs) }}{% endif %}</span>{% endif %}</div>
+        <div class="hd-sp-bar" role="img" aria-label="Geçen {{ hero.last_name }} bu saatte {{ tl_amount(r.last) }}"><i style="width:{{ '%.1f'|format(r.bar) }}%"></i>{% if r.last > 0 %}<em style="left:{{ '%.1f'|format(r.mark) }}%"></em>{% endif %}</div>
+      </li>
+      {% endfor %}
+    </ul>
+    <p class="hd-split-note"><em aria-hidden="true"></em>Çizgi, geçen {{ hero.last_name }} bu saatteki ciro. İptal ve iadeler hariç.</p>
+  </div>
+  {% endif %}
   {% if hero.has_chart %}
   <figure class="hd-chart" data-chart='{{ {"today": hero.today, "last": hero.last, "first": hero.first}|tojson }}'>
     <figcaption><span class="hd-key is-today">Bugün</span><span class="hd-key is-last">Geçen {{ hero.last_name }}</span></figcaption>
@@ -86,22 +108,6 @@
   <a class="stat stat-link" href="{{ url_for('dashboard.subscription') }}"><div class="v">{{ ('Deneme' if current_user.is_trial_active else 'Pro') if is_pro_user() else 'Ücretsiz' }}</div><div class="l">Plan · {{ integrations|selectattr('is_active')|list|length }} aktif platform</div></a>
   {% endif %}
 </div>
-{% if today_stats.platforms|length > 1 or (today_stats.platforms and today_stats.orders) %}
-<div class="card today-platforms" aria-label="Bugün platformlara göre">
-  <div class="tp-head"><span class="card-title" style="margin:0">Platformlar</span><span class="muted">Bugün · iptal ve iadeler hariç</span></div>
-  <div class="tp-grid">
-    {% for p in today_stats.platforms %}
-    <div class="tp-row {{ platform_mark(p.platform)[1] }} {{ 'is-zero' if not p.orders }}">
-      {{ pmark(p.platform, 'is-lg') }}
-      <div class="tp-name"><strong>{{ platform_label(p.platform) }}</strong><span class="muted">{{ p.orders }} sipariş{% if p.orders %} · ort. {{ tl_amount(p.avg) }}{% endif %}</span></div>
-      <div class="tp-val"><strong>{{ tl_amount(p.revenue) }}</strong><span class="muted">%{{ '%.0f'|format(p.share) }}</span></div>
-      <div class="tp-bar" aria-hidden="true"><i style="width:{{ '%.1f'|format(p.share) }}%"></i></div>
-    </div>
-    {% endfor %}
-  </div>
-</div>
-{% endif %}
-
 {% if loss_alert %}
 <div class="card loss-alert">
   <div class="section-head" style="margin-bottom:0">
