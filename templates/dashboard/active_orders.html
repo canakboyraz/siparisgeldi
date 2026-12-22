@@ -1,7 +1,7 @@
 {% extends "dashboard/_layout.html" %}
 {% block title %}Aktif Siparişler · SiparişGeldi{% endblock %}
 {% block panel %}
-{% from "_icons.html" import icon %}
+{% from "_icons.html" import icon, pmark %}
 {% set fargs = dict(platform=filters.platform, q=filters.q, date_from=filters.date_from, date_to=filters.date_to) %}
 <div class="page-head">
   <div>
@@ -9,6 +9,7 @@
     <p class="muted page-sub" id="active-orders-sub">{{ orders.total }} sipariş{% if filtered_total %} · toplam {{ tl_amount(filtered_total) }}{% endif %}</p>
   </div>
   <div class="inline">
+    <button class="btn btn-ghost" id="kiosk-toggle" type="button" title="Tam ekran; ekran açık kalır, uykuya geçmez">{{ icon('expand', 16) }}<span>Kasa ekranı</span></button>
     <button class="icon-btn order-sound-toggle" id="order-sound-toggle" type="button" aria-pressed="false" title="Yeni sipariş sesi">
       <span class="sound-on">{{ icon('bell', 18) }}</span><span class="sound-off">{{ icon('bell-off', 18) }}</span><span class="sound-label">Ses kapalı</span>
     </button>
@@ -106,9 +107,10 @@
   <div class="active-order-grid">
     {% for row in rows %}
     {% set o = row.order %}
-    <article data-order-id="{{ o.id }}" class="ticket {{ 'ticket-alert' if row.is_unaccepted_warning else '' }} {{ 'ticket-pending' if row.quick_action else '' }}">
+    <article data-order-id="{{ o.id }}" class="ticket {{ platform_mark(o.platform)[1] }} {{ 'ticket-alert' if row.is_unaccepted_warning else '' }} {{ 'ticket-pending' if row.quick_action else '' }}">
       <header class="ticket-head">
-        <div>
+        {{ pmark(o.platform, 'is-lg') }}
+        <div class="ticket-id">
           <a class="ticket-no" href="{{ url_for('dashboard.order_detail', order_id=o.id) }}">#{{ o.order_number or o.external_id }}</a>
           <div class="ticket-meta">{{ platform_label(o.platform) }}</div>
         </div>
@@ -117,7 +119,11 @@
         </div>
       </header>
       <div class="ticket-status"><span class="badge {{ status_color(o.status) }}">{{ status_label(o.status) }}</span>{% if row.is_unaccepted_warning %}<span class="ticket-late">{{ icon('alert', 14) }}Kabul gecikti</span>{% endif %}</div>
-      <div class="ticket-items">{{ row.items_summary or 'Ürün bilgisi yok' }}</div>
+      {% if row.lines %}
+      <ul class="ticket-lines">
+        {% for l in row.lines %}<li><b>{{ l.qty }}×</b><span>{{ l.name }}{% for x in l.extras %}<small>{{ x }}</small>{% endfor %}</span></li>{% endfor %}
+      </ul>
+      {% else %}<div class="ticket-items">{{ row.items_summary if row.items_summary and row.items_summary != '-' else 'Ürün bilgisi yok' }}</div>{% endif %}
       {% if o.customer_note %}<div class="ticket-note"><b>Not:</b> {{ o.customer_note }}</div>{% endif %}
       <footer class="ticket-foot">
         <strong class="ticket-total">{{ tl_amount(o.total_price or 0) }}</strong>
@@ -244,9 +250,14 @@
       alertOrderId = null;
     }
 
+    function saveSound(on) {
+      fetch("{{ url_for('dashboard.order_sound') }}", {method: "POST", credentials: "same-origin",
+        headers: {"Content-Type": "application/x-www-form-urlencoded", "X-CSRF-Token": "{{ csrf_token() }}"}, body: "on=" + (on ? 1 : 0)}).catch(function () {});
+    }
     function setSoundEnabled(value) {
       soundEnabled = value;
       updateSoundButton();
+      saveSound(value);
       if (soundEnabled) playAlertSound();
     }
 
@@ -413,7 +424,7 @@
     var pageBusyUntil = 0;
     document.addEventListener("submit", function () { pageBusyUntil = Date.now() + 8000; }, true);
     async function refreshBoard() {
-      if (refreshing || document.hidden || Date.now() < pageBusyUntil) return;
+      if (refreshing || (document.hidden && !autoEnabled()) || Date.now() < pageBusyUntil) return;
       refreshing = true;
       try {
         var response = await fetch(window.location.href, {credentials: "same-origin", cache: "no-store", headers: {"Accept": "text/html"}});
@@ -451,6 +462,32 @@
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && backdrop && !backdrop.hidden) closeAlert();
     });
+
+    // Kasa ekranı: tam ekran + ekran kilidi (tablet/PC uykuya geçip sipariş kaçırmasın).
+    var kiosk = document.getElementById("kiosk-toggle");
+    var wakeLock = null;
+    function holdAwake() {
+      if (!document.body.classList.contains("is-kiosk") || !navigator.wakeLock || document.hidden) return;
+      navigator.wakeLock.request("screen").then(function (lock) { wakeLock = lock; }).catch(function () {});
+    }
+    function setKiosk(on) {
+      document.body.classList.toggle("is-kiosk", on);
+      kiosk.querySelector("span").textContent = on ? "Kasa ekranından çık" : "Kasa ekranı";
+      if (on) {
+        if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
+        holdAwake();
+      } else {
+        if (wakeLock) { wakeLock.release().catch(function () {}); wakeLock = null; }
+        if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+      }
+    }
+    if (kiosk) {
+      kiosk.addEventListener("click", function () { setKiosk(!document.body.classList.contains("is-kiosk")); });
+      document.addEventListener("fullscreenchange", function () {
+        if (!document.fullscreenElement && document.body.classList.contains("is-kiosk")) setKiosk(false);
+      });
+      document.addEventListener("visibilitychange", holdAwake);
+    }
 
     window.setTimeout(checkForNewOrders, 5000);
     window.setInterval(checkForNewOrders, 15000);

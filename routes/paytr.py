@@ -50,7 +50,7 @@ def configured():
 @login_required
 def start():
     if not configured():
-        flash("PayTR bilgileri henuz yapilandirilmadi.", "warning")
+        flash("PayTR bilgileri henüz yapılandırılmadı.", "warning")
         return redirect(url_for("dashboard.subscription"))
     period = request.form.get("period", "monthly")
     if period not in PLANS:
@@ -127,12 +127,12 @@ def callback():
 @paytr_bp.get("/success")
 @login_required
 def success():
-    flash("Odeme sonucu isleniyor. Pro erisim callback onayindan sonra acilir.", "info")
+    flash("Ödeme sonucu işleniyor. Pro erişim callback onayından sonra açılır.", "info")
     return redirect(url_for("dashboard.subscription", payment_returned=1))
 
 
 @paytr_bp.get("/fail")
 @login_required
 def fail():
-    flash("Odeme tamamlanamadi. Lutfen tekrar deneyin.", "danger")
+    flash("Ödeme tamamlanamadı. Lütfen tekrar deneyin.", "danger")
     return redirect(url_for("dashboard.subscription"))

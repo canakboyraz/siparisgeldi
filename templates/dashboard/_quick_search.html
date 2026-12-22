@@ -1,0 +1,50 @@
+{% from "_icons.html" import icon %}
+<div class="cmdk-back" id="cmdk" hidden>
+  <div class="cmdk" role="dialog" aria-modal="true" aria-label="Hızlı arama">
+    <div class="cmdk-in">{{ icon('search', 20) }}<input type="text" id="cmdk-q" placeholder="Sayfa adı ya da sipariş no" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-label="Ara"><button type="button" class="cmdk-x" aria-label="Kapat">{{ icon('x', 18) }}</button></div>
+    <div class="cmdk-list" id="cmdk-list" role="listbox"></div>
+  </div>
+</div>
+<script>
+(function () {
+  if (window.self !== window.top) return;
+  var back = document.getElementById("cmdk"), input = document.getElementById("cmdk-q"), list = document.getElementById("cmdk-list");
+  var ordersUrl = "{{ url_for('dashboard.orders') }}", pages = [], shown = [], sel = 0, before = null;
+  document.querySelectorAll("#app-nav nav a").forEach(function (a) {
+    var group = a.closest("details"), g = group ? group.querySelector("summary span").textContent.trim() : "";
+    pages.push({text: a.textContent.trim(), group: g, url: a.href, key: window.trFold(a.textContent + " " + g)});
+  });
+  function draw() {
+    var q = window.trFold(input.value.replace(/^#/, ""));
+    shown = pages.filter(function (p) { return !q || q.split(" ").every(function (w) { return p.key.indexOf(w) > -1; }); });
+    if (q) shown = shown.slice(0, 8).concat([{text: "Siparişlerde ara: " + input.value.trim(), group: "Tüm siparişler", url: ordersUrl + "?q=" + encodeURIComponent(input.value.trim())}]);
+    if (/^\d{3,}$/.test(q)) shown.reverse();
+    sel = Math.min(sel, shown.length - 1);
+    list.textContent = "";
+    shown.forEach(function (p, i) {
+      var a = document.createElement("a"), g = document.createElement("small");
+      a.href = p.url; a.setAttribute("role", "option"); a.setAttribute("aria-selected", i === sel); a.textContent = p.text;
+      if (p.group) { g.textContent = p.group; a.appendChild(g); }
+      list.appendChild(a);
+    });
+  }
+  function move(d) {
+    sel = (sel + d + shown.length) % shown.length; draw();
+    var el = list.children[sel]; if (el) el.scrollIntoView({block: "nearest"});
+  }
+  function open() { before = document.activeElement; back.hidden = false; input.value = ""; sel = 0; draw(); input.focus(); }
+  function close() { back.hidden = true; if (before && before.focus) before.focus(); }
+  document.querySelectorAll("[data-cmdk-open]").forEach(function (b) { b.addEventListener("click", open); });
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); back.hidden ? open() : close(); return; }
+    if (back.hidden) return;
+    if (e.key === "Escape") { e.preventDefault(); close(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); move(1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); move(-1); }
+    else if (e.key === "Enter" && e.target === input) { e.preventDefault(); if (shown[sel]) window.location.href = shown[sel].url; }
+  });
+  input.addEventListener("input", function () { sel = 0; draw(); });
+  back.addEventListener("click", function (e) { if (e.target === back) close(); });
+  back.querySelector(".cmdk-x").addEventListener("click", close);
+})();
+</script>
