@@ -329,6 +329,8 @@ def create_app(config_class=Config, start_scheduler=None):
     app.register_blueprint(adisyo_bp, url_prefix="/panel/adisyo")
     app.register_blueprint(admin_bp, url_prefix="/admin")
     app.register_blueprint(paytr_bp, url_prefix="/payment/paytr")
+    from routes.referral import referral_bp
+    app.register_blueprint(referral_bp)
     app.register_blueprint(loyalty_public_bp)
     app.register_blueprint(loyalty_bp, url_prefix="/panel/sadakat")
     from routes.wallet import wallet_bp

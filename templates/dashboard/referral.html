@@ -1,0 +1,70 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Davet et, kazan · SiparişGeldi{% endblock %}
+{% block panel %}
+<div class="page-head">
+  <div>
+    <h1>Davet et, kazan</h1>
+    <p class="muted page-sub">Tanıdığın bir işletme Pro'ya geçince ikinize de {{ reward_days }} gün Pro hediye.</p>
+  </div>
+</div>
+
+<section class="ref-hero">
+  <div class="ref-gift" aria-hidden="true">{{ icon('gift', 30) }}</div>
+  <div class="ref-main">
+    {% if link %}
+    <label for="ref-link">Davet bağlantın</label>
+    <div class="ref-link">
+      <input type="text" id="ref-link" value="{{ link }}" readonly>
+      <button class="btn ref-copy" type="button" id="ref-copy">Kopyala</button>
+    </div>
+    <a class="btn ref-wa" href="{{ share_url }}" target="_blank" rel="noopener">{{ icon('send', 18) }} WhatsApp'tan gönder</a>
+    {% else %}
+    <p>Demo hesabında davet bağlantısı oluşmaz. Kendi hesabını açınca bağlantın burada hazır olur.</p>
+    <a class="btn ref-wa" href="{{ url_for('auth.register') }}">Hesap aç</a>
+    {% endif %}
+  </div>
+</section>
+
+<div class="stats" style="margin-top:1rem">
+  <div class="stat"><div class="v">{{ s.joined }}</div><div class="l">Kayıt olan</div></div>
+  <div class="stat"><div class="v">{{ s.paid }}</div><div class="l">Pro'ya geçen</div></div>
+  <div class="stat"><div class="v">{{ s.days }} gün</div><div class="l">Kazandığın Pro</div></div>
+</div>
+
+<div class="card" style="margin-top:1rem">
+  <div class="card-title">Davet ettiklerin</div>
+  {% if s.rows %}
+  <ul class="ref-list">
+    {% for r in s.rows %}
+    <li><span><b>{{ r.name }}</b><small class="muted">{{ r.at.strftime('%d.%m.%Y') }}</small></span>
+      {% if r.rewarded %}<span class="badge green">{{ '+' ~ r.days ~ ' gün' if r.days else "Pro'ya geçti" }}</span>{% else %}<span class="badge gray">Deniyor</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted" style="margin:.3rem 0 0">Henüz kimse yok. Bağlantını yan dükkâna ya da esnaf grubuna göndererek başlayabilirsin.</p>
+  {% endif %}
+</div>
+
+<div class="card" style="margin-top:1rem">
+  <div class="card-title">Nasıl işliyor?</div>
+  <ol class="ref-steps">
+    <li>Bağlantını gönder. Arkadaşın 30 gün içinde aynı tarayıcıdan kayıt olursa davetin sayılır.</li>
+    <li>O da her yeni hesap gibi {% if trial_days %}{{ trial_days }} gün ücretsiz dener{% else %}ücretsiz başlar{% endif %}.</li>
+    <li>İlk Pro ödemesini yapınca ikinizin süresine de {{ reward_days }} gün kendiliğinden eklenir.</li>
+  </ol>
+  <p class="hint">Bir yılda en fazla {{ max_rewards }} davetten hediye kazanabilirsin. Hediye süre paraya çevrilmez. Kendi açtığın ikinci hesaplar sayılmaz; ödeme iade edilirse hediye süre geri alınabilir.</p>
+</div>
+<script>
+(function () {
+  var b = document.getElementById("ref-copy"), i = document.getElementById("ref-link");
+  if (!b) return;
+  b.addEventListener("click", function () {
+    i.select();
+    (navigator.clipboard ? navigator.clipboard.writeText(i.value) : Promise.reject()).then(function () {
+      b.textContent = "Kopyalandı"; setTimeout(function () { b.textContent = "Kopyala"; }, 2000);
+    }, function () { b.textContent = "Ctrl+C ile kopyala"; });
+  });
+})();
+</script>
+{% endblock %}

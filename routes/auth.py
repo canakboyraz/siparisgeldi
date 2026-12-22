@@ -14,6 +14,7 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
 from extensions import db
 from models import User
+import referral
 
 auth_bp = Blueprint("auth", __name__)
 log = logging.getLogger(__name__)
@@ -151,6 +152,13 @@ def _start_trial(user: User) -> int:
     return trial_days
 
 
+def _signup_done():
+    response = redirect(url_for("dashboard.connect_telegram"))
+    if request.cookies.get(referral.COOKIE):
+        response.delete_cookie(referral.COOKIE)   # aynı tarayıcıdan sonraki kayıtlar davete sayılmasın
+    return response
+
+
 def _flash_welcome(trial_days: int):
     if trial_days > 0:
         flash(f"Hesabın oluşturuldu! {trial_days} gün boyunca tüm Pro özellikler açık. "
@@ -217,12 +225,15 @@ def register():
             trial_days = _start_trial(user)
             db.session.add(user)
             db.session.commit()
+            referral.attach(user)
             login_user(user)
             send_verification_email(user)
             _flash_welcome(trial_days)
-            return redirect(url_for("dashboard.connect_telegram"))
+            return _signup_done()
 
-    return render_template("auth/register.html", min_password_length=MIN_PASSWORD_LENGTH)
+    inviter = referral.visitor_referrer()
+    return render_template("auth/register.html", min_password_length=MIN_PASSWORD_LENGTH,
+                           inviter=inviter.name if inviter else None, reward_days=referral.REWARD_DAYS)
 
 
 @auth_bp.route("/cikis", methods=["POST"])
@@ -454,7 +465,8 @@ def google_callback():
     trial_days = _start_trial(user)
     db.session.add(user)
     db.session.commit()
+    referral.attach(user)
     login_user(user, remember=True)
     log.info("[GOOGLE] yeni hesap oluşturuldu user=%s", user.id)
     _flash_welcome(trial_days)
-    return redirect(url_for("dashboard.connect_telegram"))
+    return _signup_done()

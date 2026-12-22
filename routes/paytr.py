@@ -5,6 +5,7 @@ from flask_login import login_required, current_user
 from extensions import db
 from models import Payment
 from integrations import paytr
+import referral
 
 paytr_bp = Blueprint("paytr", __name__)
 
@@ -121,6 +122,8 @@ def callback():
         )[:300]
     db.session.commit()
     current_app.logger.info("PayTR callback islendi payment_id=%s status=%s", payment.id, payment.status)
+    if payment.status == "success":
+        referral.reward_first_payment(payment.user_id)   # kendi işleminde; hata ödemeyi etkilemez
     return "OK"
 
 

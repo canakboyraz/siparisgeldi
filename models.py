@@ -441,6 +441,27 @@ class Payment(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
+class ReferralCode(db.Model):
+    """İşletmenin kalıcı davet kodu. (users tablosunu kilitlememek için yabancı anahtar yok.)"""
+    __tablename__ = "referral_codes"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, unique=True, nullable=False, index=True)
+    code = db.Column(db.String(20), unique=True, nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class Referral(db.Model):
+    """Davetle gelen kayıt; hediye ilk ödemede bir kez verilir."""
+    __tablename__ = "referrals"
+    id = db.Column(db.Integer, primary_key=True)
+    referrer_id = db.Column(db.Integer, nullable=False, index=True)
+    invited_id = db.Column(db.Integer, unique=True, nullable=False, index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    rewarded_at = db.Column(db.DateTime)
+    referrer_days = db.Column(db.Integer, default=0)
+    invited_days = db.Column(db.Integer, default=0)
+
+
 class AppState(db.Model):
     """Basit anahtar-değer durum saklama (ör. Telegram getUpdates offset)."""
     __tablename__ = "app_state"
