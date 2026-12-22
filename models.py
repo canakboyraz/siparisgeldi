@@ -2,6 +2,7 @@
 import secrets
 from datetime import datetime
 from flask_login import UserMixin
+from sqlalchemy.orm import validates
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from extensions import db, login_manager
@@ -330,6 +331,13 @@ class Order(db.Model):
     __table_args__ = (
         db.UniqueConstraint("user_id", "platform", "external_id", name="uq_user_platform_order"),
     )
+
+    @validates("order_number", "status", "payment_type", "app_source", "customer_note", "external_id")
+    def _fit_column(self, key, value):
+        """Platformdan gelen metin kolondan uzunsa kırp: PostgreSQL aksi halde siparişi hiç kaydetmez."""
+        if value is None:
+            return None
+        return str(value)[:self.__table__.c[key].type.length]
 
     def is_status_notified(self, status: str) -> bool:
         return status in (self.notified_statuses or "").split(",")

@@ -1,4 +1,4 @@
-﻿"""Uygulama fabrikası (application factory)."""
+"""Uygulama fabrikası (application factory)."""
 import secrets
 
 from flask import Flask, abort, request, session
@@ -236,12 +236,45 @@ def _ensure_schema():
     else:
         return
 
-    with db.engine.begin() as conn:
-        for s in stmts:
+    _run_postgres_statements(stmts)
+
+
+def _run_postgres_statements(stmts, attempts: int = 6):
+    """Şema güncellemelerini tek tek, kendi işleminde çalıştırır.
+
+    Tek işlemde yapıldığında bir hata (ör. o sırada çalışan eski sürümle kilitlenme) PostgreSQL'de
+    bütün güncellemeyi sessizce geri aldırıyor, yeni kolonu bekleyen her sayfa 500 veriyordu.
+    Var olan kolonlar için hiç kilit alınmaz; kilit bekleme kısa tutulup tekrar denenir."""
+    import re
+    import time
+    from sqlalchemy.exc import OperationalError
+
+    with db.engine.connect() as conn:
+        have = {(t, c) for t, c in conn.execute(text(
+            "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()"))}
+    for s in stmts:
+        m = re.match(r"ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+)", s)
+        if m and (m[1], m[2]) in have:
+            continue
+        for attempt in range(1, attempts + 1):
             try:
-                conn.execute(text(s))
-            except Exception as e:
+                with db.engine.begin() as conn:
+                    conn.execute(text("SET LOCAL lock_timeout = '4s'"))
+                    conn.execute(text(s))
+                break
+            except OperationalError as e:        # kilitlenme / kilit zaman aşımı: geçici
+                if attempt == attempts:
+                    if m:
+                        raise                     # eksik kolonla açılmaktansa süreç yeniden başlasın
+                    print(f"[SCHEMA] atlandi: {s} -> {e}")
+                    break
+                time.sleep(attempt)
+            except Exception as e:  # noqa: BLE001
+                if m:
+                    raise
                 print(f"[SCHEMA] atlandi: {s} -> {e}")
+                break
+
 
 def _pro_prices(cfg) -> dict:
     """Şablonlar için Pro fiyatları: aylık, yıllık, yıllığın aylık karşılığı ve kazanç."""
@@ -381,6 +414,9 @@ def create_app(config_class=Config, start_scheduler=None):
         return response
 
     app.jinja_env.filters["yerel"] = utils.to_local
+    app.jinja_env.filters["para"] = utils.money_text
+    app.jinja_env.globals["platform_mark"] = utils.platform_mark
+    app.jinja_env.globals["platform_label"] = utils.platform_label
 
     @app.context_processor
     def inject_helpers():
