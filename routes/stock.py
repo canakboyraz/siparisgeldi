@@ -1,6 +1,7 @@
 """Günlük stok sayımı: baristanın telefon ekranı (/s/<token>) ve işletme paneli (/panel/sayim)."""
 import csv
 import io
+import time
 
 from flask import (Blueprint, Response, abort, current_app, flash, make_response, redirect, render_template,
                    request, url_for)
@@ -14,6 +15,9 @@ from models import StockCategory, StockCount, StockItem, StockSetting
 
 stock_public_bp = Blueprint("stock_public", __name__)
 stock_bp = Blueprint("stock", __name__)
+
+_pin_failures = {}
+PIN_WINDOW_SECONDS, PIN_MAX_FAILURES = 15 * 60, 8
 
 
 def _signer():
@@ -103,8 +107,15 @@ def count_form(token):
 def pin_login(token):
     setting = _setting_or_404(token)
     pin = (request.form.get("pin") or "").strip()
+    now, key = time.time(), f"{setting.id}:{request.remote_addr or '-'}"
+    recent = [t for t in _pin_failures.get(key, []) if now - t < PIN_WINDOW_SECONDS]
+    if len(recent) >= PIN_MAX_FAILURES:
+        return render_template("stock/pin.html", setting=setting, owner=_owner(setting),
+                               error="Çok fazla hatalı deneme. 15 dakika sonra tekrar dene."), 429
     if not setting.pin_hash or not check_password_hash(setting.pin_hash, pin):
+        _pin_failures[key] = recent + [now]
         return render_template("stock/pin.html", setting=setting, owner=_owner(setting), error="PIN yanlış."), 400
+    _pin_failures.pop(key, None)
     response = make_response(redirect(url_for("stock_public.count_form", token=token)))
     response.set_cookie(f"{stock.COOKIE_PREFIX}{setting.user_id}",
                         _signer().dumps({"u": setting.user_id, "p": setting.pin_hash[-12:]}),

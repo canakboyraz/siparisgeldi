@@ -1,4 +1,5 @@
 import unittest
+from datetime import datetime
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 
@@ -71,6 +72,7 @@ class GoogleLoginTest(unittest.TestCase):
     def test_existing_email_user_is_linked(self):
         u = User(name="Eski", email="eski@restoran.com")
         u.set_password("sifre12345")
+        u.email_verified_at = datetime.utcnow()
         db.session.add(u)
         db.session.commit()
         state = self._start()
@@ -79,6 +81,16 @@ class GoogleLoginTest(unittest.TestCase):
         self.assertEqual(User.query.count(), 1)
         self.assertEqual(User.query.first().google_sub, "g-2")
         self.assertTrue(User.query.first().check_password("sifre12345"))
+
+    def test_unverified_account_password_is_dropped_on_google_link(self):
+        """E-postayı sahibi olmayan biri kaydettiyse, gerçek sahip Google ile girince o şifre çalışmaz."""
+        u = User(name="Sahte", email="kurban@restoran.com")
+        u.set_password("saldirgan123")
+        db.session.add(u)
+        db.session.commit()
+        self._callback(self._start(), {"sub": "g-9", "email": "kurban@restoran.com", "email_verified": True})
+        db.session.expire_all()
+        self.assertFalse(User.query.first().check_password("saldirgan123"))
 
     def test_bad_state_and_unverified_email_rejected(self):
         self._start()

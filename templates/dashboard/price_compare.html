@@ -42,14 +42,14 @@
           {% set c = r[p] %}
           <td class="num {{ 'pc-high' if c and c.on and r.status == 'farkli' and c.price > r.min_price }}">
             {% if c %}
-              <span class="{{ 'muted' if not c.on }}" title="{{ c.name }}">{{ '%.0f'|format(c.price) }} ₺</span>
+              <span class="{{ 'muted' if not c.on }}" title="{{ c.name }}">{{ (c.price)|para }}</span>
               {% if c.list_price and c.list_price > c.price %}<small class="pc-strike" title="Üstü çizili fiyat">{{ '%.0f'|format(c.list_price) }}</small>{% endif %}
               {% if c.stale %}<small class="muted" title="Son satış eski; güncel fiyat farklı olabilir, karşılaştırmaya katılmaz">eski satış</small>{% elif not c.on %}<small class="muted">kapalı</small>{% endif %}
               {% if p == 'yemeksepeti' and c.last_at %}<small class="muted" title="Son satış">{{ (c.last_at|yerel).strftime('%d.%m') }}</small>{% endif %}
             {% else %}<span class="muted">—</span>{% endif %}
           </td>
           {% endfor %}
-          <td class="num">{% if r.diff %}<b class="pc-diff">{{ '%.0f'|format(r.diff) }} ₺</b>{% else %}<span class="muted">{{ 'aynı' if r.status == 'ayni' else '—' }}</span>{% endif %}</td>
+          <td class="num">{% if r.diff %}<b class="pc-diff">{{ (r.diff)|para }}</b>{% else %}<span class="muted">{{ 'aynı' if r.status == 'ayni' else '—' }}</span>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

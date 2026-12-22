@@ -419,7 +419,18 @@ def _order_extra_parts(p: dict) -> list:
     return extras
 
 
+def _escaped(node):
+    """Müşteri/ürün metinlerindeki <, >, & işaretleri Telegram'ın HTML biçimini bozmasın."""
+    import html
+    if isinstance(node, dict):
+        return {k: _escaped(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_escaped(v) for v in node]
+    return html.escape(node, quote=False) if isinstance(node, str) else node
+
+
 def format_order_created(p: dict) -> str:
+    p = _escaped(p)
     order_id = p.get("id", "N/A")
     store    = (p.get("store") or {}).get("name", "-")
     customer = (p.get("customer") or {}).get("fullName", "-")
@@ -500,6 +511,8 @@ def format_order_created(p: dict) -> str:
 
 
 def format_order_canceled(p: dict, original_order: dict = None) -> str:
+    p = _escaped(p)
+    original_order = _escaped(original_order)
     order_id = p.get("OrderId") or p.get("orderId", "N/A")
     msg = (
         f"❌ <b>SİPARİŞ İPTAL EDİLDİ — Migros Yemek</b>\n"
@@ -568,6 +581,7 @@ _DELIVERY_MAP = {
 
 
 def format_delivery_status(p: dict) -> str:
+    p = _escaped(p)
     order_id = p.get("orderId", "N/A")
     ds = p.get("deliveryStatus", "")
     emoji, title, desc = _DELIVERY_MAP.get(ds, ("🚚", ds or "Kurye durumu", ""))
