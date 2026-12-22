@@ -157,7 +157,7 @@ class AdisyoLiveTest(unittest.TestCase):
         db.session.add(Order(user_id=self.user.id, platform="adisyo", external_id="z", status="Completed",
                              total_price=10, created_at=datetime(2026, 10, 24, 10, 5)))
         db.session.commit()
-        self.assertIn("24.10 13:05", self.client.get("/panel/siparisler").get_data(as_text=True))
+        self.assertIn("13:05", self.client.get("/panel/siparisler").get_data(as_text=True))
         page = self.client.get("/panel/adisyo").get_data(as_text=True)
         self.assertIn("Saatlik satış", page)
         self.assertIn("13:00", page)

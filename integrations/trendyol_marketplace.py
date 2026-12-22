@@ -116,7 +116,7 @@ def get_orders(supplier_id: str, api_key: str, api_secret: str,
 def test_connection(supplier_id: str, api_key: str, api_secret: str, base_url: str = DEFAULT_BASE):
     try:
         orders = get_orders(supplier_id, api_key, api_secret, base_url, days_back=1, size=1)
-        return True, f"Baglanti dogrulandi ({len(orders)} kayit okundu).", orders
+        return True, f"Bağlantı doğrulandı ({len(orders)} kayıt okundu).", orders
     except requests.exceptions.HTTPError as e:
         code = e.response.status_code if e.response is not None else "?"
         if code in (401, 403):
@@ -404,13 +404,13 @@ def format_new_order_message(order: dict) -> str:
         items = "  (Urun bilgisi yok)\n"
 
     msg = (
-        "🛒 <b>YENI PAZARYERI SIPARISI — Trendyol</b>\n"
+        "🛒 <b>YENİ PAZARYERİ SİPARİŞİ — Trendyol</b>\n"
         f"{'━'*28}\n"
-        f"📋 <b>Siparis No:</b> #{html.escape(order_number(order) or '-')}\n"
+        f"📋 <b>Sipariş No:</b> #{html.escape(order_number(order) or '-')}\n"
         f"📦 <b>Paket No:</b> {html.escape(package_number(order) or '-')}\n"
-        f"👤 <b>Musteri:</b> {html.escape(customer_name(order) or '-')}\n"
+        f"👤 <b>Müşteri:</b> {html.escape(customer_name(order) or '-')}\n"
         f"{'━'*28}\n"
-        f"📦 <b>Urunler:</b>\n{items}"
+        f"📦 <b>Ürünler:</b>\n{items}"
         f"{'━'*28}\n"
         f"💰 <b>Tutar:</b> {total_price(order):.2f} TL\n"
         f"🚚 <b>Kargo:</b> {html.escape(cargo_label(order))}\n"
@@ -431,9 +431,9 @@ def format_status_message(order: dict, current_status: str) -> str:
     return (
         f"🔄 <b>Trendyol Pazaryeri durum güncellendi</b>\n"
         f"{'━'*28}\n"
-        f"📋 <b>Siparis No:</b> #{html.escape(order_number(order) or '-')}\n"
+        f"📋 <b>Sipariş No:</b> #{html.escape(order_number(order) or '-')}\n"
         f"📦 <b>Paket No:</b> {html.escape(package_number(order) or '-')}\n"
         f"ℹ️ <b>Durum:</b> {html.escape(current_status or '-')}\n"
-        f"📦 <b>Urunler:</b>\n{html.escape(detailed_items_summary(order))}\n"
+        f"📦 <b>Ürünler:</b>\n{html.escape(detailed_items_summary(order))}\n"
         f"💰 <b>Tutar:</b> {total_price(order):.2f} TL\n"
     )

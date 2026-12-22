@@ -46,10 +46,16 @@ class OrderError(Exception):
 # ── Biçim ───────────────────────────────────────────────────────────────────
 
 def money(value) -> Decimal:
+    text = re.sub(r"\s", "", str(value))
+    if isinstance(value, str) and re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", text):
+        text = text.replace(".", "")          # 1.250 -> bin iki yüz elli
     try:
-        return Decimal(str(value).replace(" ", "").replace(",", ".")).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        amount = Decimal(text.replace(",", ".")).quantize(Decimal("0.01"), ROUND_HALF_UP)
     except (InvalidOperation, ValueError):
         raise ValueError("geçersiz fiyat") from None
+    if not amount.is_finite() or not 0 <= amount < 10_000_000:
+        raise ValueError("geçersiz fiyat")
+    return amount
 
 
 def tl(value) -> str:
