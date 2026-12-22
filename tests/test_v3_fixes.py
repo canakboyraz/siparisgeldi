@@ -217,6 +217,16 @@ class PanelTest(unittest.TestCase):
         self.assertIn("'=1+1", r.text)
         self.assertIn("Latte x1", r.text)
 
+    def test_cost_entry_with_suggestion_renders(self):
+        from models import ProductCost
+        db.session.add(ProductCost(user_id=self.user.id, platform="all", product_key="latte büyük",
+                                   product_name="Latte Büyük", unit_cost=42.5))
+        self.order("5")
+        page = self.client.get("/panel/maliyet-girisi")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("42,50 TL", page.text)
+        self.assertIn('value="Latte"', page.text)      # ad küçük harfe dönmüyor
+
     def test_ticket_lists_each_product(self):
         self.order("5", status="Created")
         page = self.client.get("/panel/aktif-siparisler").text
