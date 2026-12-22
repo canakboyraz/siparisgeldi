@@ -91,12 +91,11 @@ class GrowthTest(unittest.TestCase):
         token = self._csrf("/giris")
         self.client.post("/giris", data={"_csrf_token": token, "email": "usta@restoran.com", "password": "sifre12345"})
         page = self.client.get("/panel/").get_data(as_text=True)
-        self.assertIn("Bugün platformlara göre", page)
-        block = page[page.index("Bugün platformlara göre"):]
-        self.assertIn("2 sipariş · ort. 250", block)   # iptal sayılmaz
-        self.assertIn("%50", block)
+        block = page[page.index("Platform platform"):page.index("today-stats")]
+        self.assertIn("<span>2 sipariş", block)          # iptal sayılmaz
+        self.assertIn("500 TL", block)
         self.assertIn("Getir Yemek", block)             # siparişi olmayan aktif platform da görünür
-        self.assertIn("0 sipariş", block)
+        self.assertIn("<span>0 sipariş", block)
 
     def test_lifecycle_emails_once_each(self):
         u = self._trial_user(days_ago=1)

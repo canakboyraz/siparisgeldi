@@ -94,23 +94,6 @@ def _force_free_notification_channel():
         current_user.notification_channel = "telegram"
 
 
-def _today_by_platform(integrations, orders, total_revenue):
-    """Bugünkü sipariş ve ciroyu platform platform ayırır (aktif bağlı platformlar sıfır olsa da görünür)."""
-    rows = {}
-    for intg in integrations:
-        if intg.is_active:
-            rows.setdefault(intg.platform, {"platform": intg.platform, "orders": 0, "revenue": 0.0})
-    for o in orders:
-        row = rows.setdefault(o.platform, {"platform": o.platform, "orders": 0, "revenue": 0.0})
-        row["orders"] += 1
-        row["revenue"] += float(o.total_price or 0)
-    total = float(total_revenue or 0)
-    for row in rows.values():
-        row["share"] = row["revenue"] / total * 100 if total else 0
-        row["avg"] = row["revenue"] / row["orders"] if row["orders"] else 0
-    return sorted(rows.values(), key=lambda r: (-r["revenue"], -r["orders"], r["platform"]))
-
-
 @dashboard_bp.route("/")
 @login_required
 def index():
@@ -131,8 +114,8 @@ def index():
                    .filter(or_(Order.status.is_(None), ~Order.status.in_(sorted(ACTIVE_EXCLUDED_STATUSES))))
                    .count()),
     }
-    today_stats["platforms"] = _today_by_platform(integrations, todays_valid, today_stats["revenue"])
-    hero = _today_hero(todays, _daily_target(current_user.id))
+    hero = _today_hero(todays, _daily_target(current_user.id),
+                       platforms=[i.platform for i in integrations if i.is_active])
     today_profit = None
     loss_alert = None
     if recent:
@@ -162,7 +145,33 @@ def _daily_target(user_id: int):
     return int(raw) if raw.isdigit() and int(raw) > 0 else None
 
 
-def _today_hero(todays: list, target=None, now=None) -> dict:
+def _platform_split(platforms, today_ev, last_ev, now_hour) -> dict:
+    """Her platformun bugünkü cirosu, geçen haftanın aynı günü ve AYNI SAATİYLE yan yana.
+
+    %15'ten ya da 250 TL'den küçük fark "normal" sayılır; tek siparişlik oynama kırmızı yanmasın."""
+    rows = {p: {"platform": p, "total": 0.0, "orders": 0, "last": 0.0, "last_orders": 0} for p in platforms}
+    for ev, total, count in ((today_ev, "total", "orders"),
+                             ([e for e in last_ev if e[0] <= now_hour], "last", "last_orders")):
+        for _hour, value, platform in ev:
+            row = rows.setdefault(platform, {"platform": platform, "total": 0.0, "orders": 0, "last": 0.0, "last_orders": 0})
+            row[total] += value
+            row[count] += 1
+    peak = max([max(r["total"], r["last"]) for r in rows.values()] + [0]) or 1
+    for r in rows.values():
+        r["diff"] = r["total"] - r["last"]
+        r["change"] = r["diff"] / r["last"] * 100 if r["last"] > 0 else None
+        small = abs(r["diff"]) < 250 or (r["change"] is not None and abs(r["change"]) < 15)
+        r["state"] = "same" if small else ("up" if r["diff"] > 0 else "down")
+        r["bar"], r["mark"] = max(0, r["total"]) / peak * 100, max(0, r["last"]) / peak * 100
+    out = sorted(rows.values(), key=lambda r: (-max(r["total"], r["last"]), r["platform"]))
+    worst = min(out, key=lambda r: r["diff"], default=None)
+    best = max(out, key=lambda r: r["diff"], default=None)
+    return {"rows": out,
+            "worst": worst if worst and worst["state"] == "down" else None,
+            "best": best if best and best["state"] == "up" else None}
+
+
+def _today_hero(todays: list, target=None, now=None, platforms=()) -> dict:
     """Ana ekrandaki "bugün" kartı: saat saat biriken ciro ve geçen haftanın aynı günü."""
     now = now or datetime.now(TURKEY_TZ)
     today = now.date()
@@ -172,7 +181,7 @@ def _today_hero(todays: list, target=None, now=None) -> dict:
                               Order.created_at < until).all()
 
     def events(orders):
-        """[(gün içindeki saat, tutar)] — iptal/iade hariç, kısmi iadeler düşülmüş."""
+        """[(gün içindeki saat, tutar, platform)] — iptal/iade hariç, kısmi iadeler düşülmüş."""
         valid = [o for o in orders if not _is_cancelled_order(o) and not _is_refunded_order(o)]
         back = {}
         for order, amount in claim_refunds(valid, [o for o in orders if _is_refunded_order(o)]):
@@ -180,14 +189,14 @@ def _today_hero(todays: list, target=None, now=None) -> dict:
         out = []
         for o in valid:
             local = to_local(o.created_at)
-            out.append((local.hour + local.minute / 60, float(o.total_price or 0) - back.get(o.id, 0)))
+            out.append((local.hour + local.minute / 60, float(o.total_price or 0) - back.get(o.id, 0), o.platform or ""))
         return sorted(out)
 
     now_hour = now.hour + now.minute / 60
     today_ev, last_ev = events(todays), events(last)
-    total = sum(v for _h, v in today_ev)
-    last_now = sum(v for h, v in last_ev if h <= now_hour)
-    hours = [h for h, _v in today_ev + last_ev]
+    total = sum(v for _h, v, _p in today_ev)
+    last_now = sum(v for h, v, _p in last_ev if h <= now_hour)
+    hours = [h for h, _v, _p in today_ev + last_ev]
     first = min([8] + [int(h) for h in hours])
 
     def series(ev, end):
@@ -195,7 +204,7 @@ def _today_hero(todays: list, target=None, now=None) -> dict:
         marks = [float(h) for h in range(first, 25) if h <= end]
         if end < 24 and (not marks or marks[-1] < end):
             marks.append(end)
-        return [[round(m, 2), round(sum(v for h, v in ev if h <= m), 2)] for m in marks]
+        return [[round(m, 2), round(sum(v for h, v, _p in ev if h <= m), 2)] for m in marks]
 
     today_s, last_s = series(today_ev, max(now_hour, first)), series(last_ev, 24)
     peak = max([v for _h, v in today_s + last_s] + [0])
@@ -210,7 +219,8 @@ def _today_hero(todays: list, target=None, now=None) -> dict:
     return {
         "date": day_text(today), "last_name": DAYS_TR[last_day.weekday()].casefold(),
         "greeting": ("Günaydın" if 5 <= now.hour < 12 else "İyi günler" if 12 <= now.hour < 18 else "İyi akşamlar"),
-        "total": total, "last_now": last_now, "last_total": sum(v for _h, v in last_ev),
+        "total": total, "last_now": last_now, "last_total": sum(v for _h, v, _p in last_ev),
+        "split": _platform_split(platforms, today_ev, last_ev, now_hour),
         "change": (total - last_now) / last_now * 100 if last_now else None,
         "target": target, "target_pct": min(100, total / target * 100) if target else None,
         "target_left": max(0, target - total) if target else None,
