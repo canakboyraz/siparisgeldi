@@ -439,8 +439,6 @@ def google_callback():
             return redirect(url_for("auth.login"))
         user.google_sub = sub
         if not user.email_verified_at:
-            # E-postasını hiç doğrulamamış hesabı başkası açmış olabilir; bilinen şifre artık çalışmasın.
-            user.set_password(secrets.token_urlsafe(32))
             user.email_verified_at = datetime.utcnow()
         db.session.commit()
         _clear_login_failures(user.email)

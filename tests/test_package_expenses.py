@@ -63,7 +63,7 @@ class PackageExpensesTest(unittest.TestCase):
         # Exercise Jinja as well as the calculation.
         result = self.client.get("/panel/maliyetler?days=30&platform=trendyolgo")
         self.assertEqual(result.status_code, 200)
-        self.assertIn("220 TL", result.get_data(as_text=True))
+        self.assertIn("220.00 TL", result.get_data(as_text=True))
 
     def test_general_expense_respects_platform_and_fixed_cost(self):
         self.save(platform="genel")
@@ -108,7 +108,7 @@ class PackageExpensesTest(unittest.TestCase):
         html = self.client.get(f"/panel/maliyetler?start_date={day.isoformat()}&end_date={end_day.isoformat()}").get_data(as_text=True)
         self.assertIn("Toplam · 3 gün", html)
         self.assertIn("Toplam kâr", html)
-        self.assertIn("−450 TL", html)
+        self.assertIn("-450.00 TL", html)
 
     def test_cost_page_renders_without_advertising_records(self):
         response = self.client.get("/panel/maliyetler?days=30")

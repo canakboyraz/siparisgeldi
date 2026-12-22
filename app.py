@@ -1,4 +1,4 @@
-"""Uygulama fabrikası (application factory)."""
+﻿"""Uygulama fabrikası (application factory)."""
 import secrets
 
 from flask import Flask, abort, request, session
@@ -29,7 +29,6 @@ def _ensure_schema():
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS order_popup_sound VARCHAR(20) DEFAULT 'classic'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS receipt_width VARCHAR(10) DEFAULT '80mm'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS receipt_footer VARCHAR(300)",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_target INTEGER",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS feature_whatsapp BOOLEAN DEFAULT FALSE",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS feature_multi_platform BOOLEAN DEFAULT FALSE",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS pro_started_at TIMESTAMP",
@@ -139,8 +138,6 @@ def _ensure_schema():
                 stmts.append("ALTER TABLE users ADD COLUMN receipt_width VARCHAR(10) DEFAULT '80mm'")
             if "receipt_footer" not in user_cols:
                 stmts.append("ALTER TABLE users ADD COLUMN receipt_footer VARCHAR(300)")
-            if "daily_target" not in user_cols:
-                stmts.append("ALTER TABLE users ADD COLUMN daily_target INTEGER")
             if "feature_whatsapp" not in user_cols:
                 stmts.append("ALTER TABLE users ADD COLUMN feature_whatsapp BOOLEAN DEFAULT FALSE")
             if "feature_multi_platform" not in user_cols:
@@ -384,9 +381,6 @@ def create_app(config_class=Config, start_scheduler=None):
         return response
 
     app.jinja_env.filters["yerel"] = utils.to_local
-    app.jinja_env.filters["para"] = utils.money_text
-    app.jinja_env.globals["platform_mark"] = utils.platform_mark
-    app.jinja_env.globals["platform_label"] = utils.platform_label
 
     @app.context_processor
     def inject_helpers():

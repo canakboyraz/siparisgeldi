@@ -41,7 +41,7 @@
 
 <div class="stats">
   <div class="stat"><div class="v">{{ status_label(order.status) }}</div><div class="l">Durum</div></div>
-  <div class="stat"><div class="v">{{ (order.total_price or 0)|para }}</div><div class="l">Tutar</div></div>
+  <div class="stat"><div class="v">{{ '%.2f'|format(order.total_price or 0) }} ₺</div><div class="l">Tutar</div></div>
   <div class="stat"><div class="v">{{ detail.payment }}</div><div class="l">Ödeme</div></div>
   <div class="stat"><div class="v">{{ detail.delivery }}</div><div class="l">Teslimat</div></div>
 </div>
@@ -79,8 +79,8 @@
 <div class="card no-print">
   <div class="section-head">
     <div>
-      <div class="card-title">Trendyol Go sipariş işlemleri</div>
-      <div class="muted">Sipariş kabul ve hazırlandı bildirimi Trendyol Go API'ye gönderilir.</div>
+      <div class="card-title">Trendyol Go siparis islemleri</div>
+      <div class="muted">Siparis kabul ve hazirlandi bildirimi Trendyol Go API'ye gonderilir.</div>
     </div>
     <div class="inline">
       {% for action in trendyolgo_actions %}

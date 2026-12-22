@@ -98,7 +98,7 @@ class PageTest(unittest.TestCase):
             all_html = self.client.get("/panel/fiyat-karsilastirma?goster=tumu").get_data(as_text=True)
         self.assertIn("Fiyat karşılaştırma", html)
         self.assertIn("Latte", html)
-        self.assertIn("30 TL", html)
+        self.assertIn("30 ₺", html)
         self.assertNotIn("Browni", html)
         self.assertIn("Browni", all_html)
 

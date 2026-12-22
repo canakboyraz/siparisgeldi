@@ -110,7 +110,7 @@
     <input type="email" name="email" maxlength="120" placeholder="Şube hesabının e-postası" required>
     <button class="btn btn-primary" type="submit">{{ icon('send', 16) }}Davet gönder</button>
   </form>
-  <p class="hint">Ücretlendirme şube başınadır: her şube hesabı kendi Pro aboneliğiyle (aylık {{ (price)|para }}) toplama girer. Aboneliği biten şube listede “abonelik gerekli” olarak görünür.</p>
+  <p class="hint">Ücretlendirme şube başınadır: her şube hesabı kendi Pro aboneliğiyle (aylık {{ '%.0f'|format(price) }} TL) toplama girer. Aboneliği biten şube listede “abonelik gerekli” olarak görünür.</p>
 
   {% if group and group.links %}
   <ul class="br-links">

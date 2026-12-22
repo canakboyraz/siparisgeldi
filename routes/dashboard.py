@@ -15,7 +15,7 @@ from models import (Integration, Order, ProductCost, ProductAlias, PlatformExpen
                     MonthlyExpense, PlatformCommission, AdisyoReport, AdisyoConnection)
 from integrations import getir, hepsiburada as hb, migros, posentegra as pe, trendyol_marketplace as tmp, trendyolgo as tgo, yemeksepeti as ys
 from notifications.dispatcher import send_to_user, record_whatsapp_result
-from utils import DAYS_TR, DAYS_TR_SHORT, claim_refunds, day_label, day_text, money_text, parse_amount, platform_label, status_label, to_local
+from utils import platform_label, status_label, to_local
 
 dashboard_bp = Blueprint("dashboard", __name__)
 TURKEY_TZ = pytz.timezone("Europe/Istanbul")
@@ -125,23 +125,18 @@ def index():
     todays_valid = [o for o in todays if not _is_cancelled_order(o) and not _is_refunded_order(o)]
     today_stats = {
         "orders": len(todays_valid),
-        "revenue": sum(o.total_price or 0 for o in todays_valid)
-                   - sum(a for _o, a in claim_refunds(todays_valid, [o for o in todays if _is_refunded_order(o)])),
+        "revenue": sum(o.total_price or 0 for o in todays_valid),
         "active": (Order.query.filter(Order.user_id == current_user.id, Order.active_hidden_at.is_(None))
                    .filter(or_(Order.status.is_(None), ~Order.status.in_(sorted(ACTIVE_EXCLUDED_STATUSES))))
                    .count()),
     }
     today_stats["platforms"] = _today_by_platform(integrations, todays_valid, today_stats["revenue"])
-    hero = _today_hero(todays, current_user.daily_target)
-    today_profit = None
     loss_alert = None
     if recent:
         try:
             import profit_report
             today = datetime.now(TURKEY_TZ).date()
             week = profit_report.compute(current_user.id, today - timedelta(days=6), today)
-            if todays_valid and week["cost"]:
-                today_profit = profit_report.compute(current_user.id, today, today)["profit"]
             if week["loss_products"]:
                 loss_alert = {"count": len(week["loss_products"]),
                               "total": sum(p["profit"] for p in week["loss_products"]),
@@ -152,92 +147,8 @@ def index():
     return render_template("dashboard/index.html",
                            integrations=integrations, recent_orders=recent,
                            today_count=today_count, onboarding=onboarding,
-                           loss_alert=loss_alert, today_stats=today_stats, hero=hero, today_profit=today_profit,
+                           loss_alert=loss_alert, today_stats=today_stats,
                            show_loss_details=_is_pro_user() or _can_use_multi_platform())
-
-
-def _today_hero(todays: list, target=None, now=None) -> dict:
-    """Ana ekrandaki "bugün" kartı: saat saat biriken ciro ve geçen haftanın aynı günü."""
-    now = now or datetime.now(TURKEY_TZ)
-    today = now.date()
-    last_day = today - timedelta(days=7)
-    since, until = _utc_day_bounds(last_day, last_day)
-    last = Order.query.filter(Order.user_id == current_user.id, Order.created_at >= since,
-                              Order.created_at < until).all()
-
-    def events(orders):
-        """[(gün içindeki saat, tutar)] — iptal/iade hariç, kısmi iadeler düşülmüş."""
-        valid = [o for o in orders if not _is_cancelled_order(o) and not _is_refunded_order(o)]
-        back = {}
-        for order, amount in claim_refunds(valid, [o for o in orders if _is_refunded_order(o)]):
-            back[order.id] = back.get(order.id, 0) + amount
-        out = []
-        for o in valid:
-            local = to_local(o.created_at)
-            out.append((local.hour + local.minute / 60, float(o.total_price or 0) - back.get(o.id, 0)))
-        return sorted(out)
-
-    now_hour = now.hour + now.minute / 60
-    today_ev, last_ev = events(todays), events(last)
-    total = sum(v for _h, v in today_ev)
-    last_now = sum(v for h, v in last_ev if h <= now_hour)
-    hours = [h for h, _v in today_ev + last_ev]
-    first = min([8] + [int(h) for h in hours])
-
-    def series(ev, end):
-        """Saat başlarındaki birikimli toplam; bugün için son nokta şu an."""
-        marks = [float(h) for h in range(first, 25) if h <= end]
-        if end < 24 and (not marks or marks[-1] < end):
-            marks.append(end)
-        return [[round(m, 2), round(sum(v for h, v in ev if h <= m), 2)] for m in marks]
-
-    today_s, last_s = series(today_ev, max(now_hour, first)), series(last_ev, 24)
-    peak = max([v for _h, v in today_s + last_s] + [0])
-    width, height, top = 600.0, 150.0, 12.0
-
-    def points(values):
-        return [(round((h - first) / (24 - first) * width, 1),
-                 round(height - v / peak * (height - top), 1)) for h, v in values] if peak else []
-
-    tp, lp = points(today_s), points(last_s)
-    line = lambda pts: "M" + " L".join(f"{x},{y}" for x, y in pts) if len(pts) > 1 else ""   # noqa: E731
-    return {
-        "date": day_text(today), "last_name": DAYS_TR[last_day.weekday()].casefold(),
-        "greeting": ("Günaydın" if 5 <= now.hour < 12 else "İyi günler" if 12 <= now.hour < 18 else "İyi akşamlar"),
-        "total": total, "last_now": last_now, "last_total": sum(v for _h, v in last_ev),
-        "change": (total - last_now) / last_now * 100 if last_now else None,
-        "target": target, "target_pct": min(100, total / target * 100) if target else None,
-        "target_left": max(0, target - total) if target else None,
-        "today": today_s, "last": last_s, "first": first,
-        "has_chart": bool(peak), "has_last": bool(last_ev),
-        "line": line(tp), "last_line": line(lp), "dot": tp[-1] if tp else None,
-        "area": f"{line(tp)} L{tp[-1][0]},{height} L{tp[0][0]},{height} Z" if len(tp) > 1 else "",
-    }
-
-
-@dashboard_bp.route("/hedef", methods=["POST"])
-@login_required
-def daily_target():
-    """Günlük ciro hedefi; boş bırakılırsa kaldırılır."""
-    raw = (request.form.get("target") or "").strip()
-    try:
-        value = int(parse_amount(raw, 0, 10_000_000)) if raw else 0
-    except ValueError:
-        flash("Hedefi sayı olarak yaz (ör. 5.000).", "warning")
-        return redirect(url_for("dashboard.index"))
-    current_user.daily_target = value or None
-    db.session.commit()
-    flash(f"Günlük hedef {money_text(value)} olarak kaydedildi." if value else "Günlük hedef kaldırıldı.", "success")
-    return redirect(url_for("dashboard.index"))
-
-
-@dashboard_bp.route("/ses", methods=["POST"])
-@login_required
-def order_sound():
-    """Üst çubuktaki ses düğmesi: tercih hesapta kalır, sayfa değişince sıfırlanmaz."""
-    current_user.order_popup_sound_enabled = request.form.get("on") == "1"
-    db.session.commit()
-    return jsonify({"ok": True, "on": bool(current_user.order_popup_sound_enabled)})
 
 
 def _onboarding_steps(integrations, has_order: bool) -> dict:
@@ -567,7 +478,7 @@ def update_trendyolgo_store_status():
     action = request.form.get("action", "").strip()
     status = "OPEN" if action == "open" else "CLOSED" if action == "close" else ""
     if not status:
-        flash("Geçersiz Trendyol Go restoran işlemi.", "warning")
+        flash("Gecersiz Trendyol Go restoran islemi.", "warning")
         return redirect(_tgo_setup_url(platform))
     if not intg.tgo_supplier_id or not intg.tgo_store_id or not intg.tgo_api_key or not intg.tgo_api_secret:
         flash("Trendyol Go Supplier ID, Store ID ve API bilgileri eksik.", "danger")
@@ -584,11 +495,11 @@ def update_trendyolgo_store_status():
         intg.last_sync_at = datetime.utcnow()
         intg.last_error = None
         db.session.commit()
-        flash("Trendyol Go restoran satışa açıldı." if status == "OPEN" else "Trendyol Go restoran satışa kapatıldı.", "success")
+        flash("Trendyol Go restoran satisa acildi." if status == "OPEN" else "Trendyol Go restoran satisa kapatildi.", "success")
     except Exception as e:
-        intg.last_error = f"Trendyol Go restoran işlemi: {e}"[:300]
+        intg.last_error = f"Trendyol Go restoran islemi: {e}"[:300]
         db.session.commit()
-        flash(f"Trendyol Go restoran işlemi gönderilemedi: {e}", "danger")
+        flash(f"Trendyol Go restoran islemi gonderilemedi: {e}", "danger")
     return redirect(_tgo_setup_url(platform))
 
 
@@ -606,12 +517,12 @@ def check_trendyolgo_now():
         intg.last_sync_at = datetime.utcnow()
         intg.last_error = None
         db.session.commit()
-        flash(f"Trendyol Go sipariş kontrolü çalıştı. {processed} sipariş bulundu/işlendi.", "success")
+        flash(f"Trendyol Go siparis kontrolu calisti. {processed} siparis bulundu/islendi.", "success")
     except Exception as e:
         db.session.rollback()
         intg.last_error = f"Trendyol Go manuel kontrol: {e}"[:300]
         db.session.commit()
-        flash(f"Trendyol Go kontrolü başarısız: {e}", "danger")
+        flash(f"Trendyol Go kontrolu basarisiz: {e}", "danger")
     return redirect(_tgo_setup_url(platform))
 
 
@@ -1326,64 +1237,11 @@ def update_notifications(intg_id):
 def orders():
     page     = request.args.get("page", 1, type=int)
     platform = request.args.get("platform", "")
-    search = request.args.get("q", "").strip()[:80]
-    status = request.args.get("durum", "")
     q = Order.query.filter_by(user_id=current_user.id)
     if platform:
         q = q.filter_by(platform=platform)
-    if search:
-        like = "%" + search.lstrip("#").replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        q = q.filter(or_(Order.order_number.ilike(like, escape="\\"), Order.external_id.ilike(like, escape="\\"),
-                         Order.customer_note.ilike(like, escape="\\")))
-    status_sets = {"tamamlanan": DONE_STATUSES, "iptal": CANCELLED_STATUSES, "iade": REFUNDED_STATUSES}
-    if status in status_sets:
-        q = q.filter(Order.status.in_(sorted(status_sets[status])))
-    else:
-        status = ""
-    orders_paged = q.order_by(Order.created_at.desc()).paginate(page=page, per_page=30, error_out=False)
-    today, days = datetime.now(TURKEY_TZ).date(), []
-    for order in orders_paged.items:
-        day = _turkey_calendar_date(order.created_at)
-        if not days or days[-1]["day"] != day:
-            days.append({"day": day, "label": day_label(day, today) if day else "Tarihsiz", "orders": []})
-        days[-1]["orders"].append(order)
-    return render_template("dashboard/orders.html", orders=orders_paged, platform=platform, days=days,
-                           q=search, durum=status)
-
-
-@dashboard_bp.route("/raporlar/indir.csv")
-@login_required
-def reports_csv():
-    """Seçili rapor aralığındaki siparişleri Excel'de açılan CSV olarak indirir."""
-    import csv
-    import io
-    platform = request.args.get("platform", "").strip()
-    start_date, end_date, _label = _report_date_range(request.args.get("period", "daily"),
-                                                      request.args.get("date_from", ""), request.args.get("date_to", ""))
-    query = Order.query.filter_by(user_id=current_user.id)
-    if platform:
-        query = query.filter_by(platform=platform)
-    rows = _apply_report_date_filter(query, start_date, end_date).order_by(Order.created_at.asc()).all()
-
-    def cell(value):
-        """Müşteri notu =, +, -, @ ile başlıyorsa Excel formül sanmasın."""
-        text = " ".join(str(value or "").split())
-        return "'" + text if text[:1] in ("=", "+", "-", "@") else text
-
-    out = io.StringIO()
-    writer = csv.writer(out, delimiter=";")
-    writer.writerow(["Tarih", "Saat", "Platform", "Sipariş no", "Durum", "Tutar (TL)", "Ödeme", "Ürünler", "Müşteri notu"])
-    for o in rows:
-        local = to_local(o.created_at)
-        products = ", ".join(f"{p['name']} x{p['quantity']}" for p in _report_products([o], max_items=50))
-        writer.writerow([local.strftime("%d.%m.%Y") if local else "", local.strftime("%H:%M") if local else "",
-                         platform_label(o.platform), cell(o.order_number or o.external_id), status_label(o.status),
-                         f"{float(o.total_price or 0):.2f}".replace(".", ","), cell(o.payment_type),
-                         cell(products), cell(o.customer_note)])
-    name = f"siparisler-{start_date.isoformat()}_{end_date.isoformat()}.csv"
-    return current_app.response_class("\ufeff" + out.getvalue(), mimetype="text/csv",
-                                      headers={"Content-Disposition": f'attachment; filename="{name}"',
-                                               "Cache-Control": "no-store"})
+    orders_paged = q.order_by(Order.created_at.desc()).paginate(page=page, per_page=20, error_out=False)
+    return render_template("dashboard/orders.html", orders=orders_paged, platform=platform)
 
 
 @dashboard_bp.route("/raporlar")
@@ -1553,7 +1411,9 @@ def product_costs():
         if request.form.get("form_type") == "commission":
             platform = request.form.get("commission_platform", "").strip()[:30]
             try:
-                percentage = parse_amount(request.form.get("commission_percentage", "0"), 0, 100)
+                percentage = float(request.form.get("commission_percentage", "0").replace(",", "."))
+                if percentage < 0 or percentage > 100:
+                    raise ValueError
             except ValueError:
                 flash("Komisyon oranı 0 ile 100 arasında olmalı.", "danger")
                 return _cost_input_redirect()
@@ -1567,7 +1427,9 @@ def product_costs():
             return _cost_input_redirect()
         if request.form.get("form_type") == "expense":
             try:
-                amount = parse_amount(request.form.get("expense_amount", "0"), 0, 10000000)
+                amount = float(request.form.get("expense_amount", "0").replace(",", "."))
+                if not 0 <= amount <= 10000000:
+                    raise ValueError
             except ValueError:
                 flash("Geçerli bir gider tutarı girin.", "danger")
                 return _cost_input_redirect()
@@ -1592,7 +1454,7 @@ def product_costs():
             try:
                 advertising_start = datetime.strptime(raw_start, "%Y-%m-%d").date()
                 advertising_end = datetime.strptime(raw_end, "%Y-%m-%d").date()
-                amount = parse_amount(request.form.get("advertising_amount", "0"))
+                amount = float(request.form.get("advertising_amount", "0").replace(",", "."))
                 if advertising_end < advertising_start or (advertising_end - advertising_start).days > 730:
                     raise ValueError
                 if not 0 <= amount <= 10000000:
@@ -1624,7 +1486,9 @@ def product_costs():
         platform = request.form.get("platform", "").strip()[:30]
         name = request.form.get("product_name", "Ürün").strip()[:180]
         try:
-            cost = parse_amount(request.form.get("unit_cost", "0"), 0, 1000000)
+            cost = float(request.form.get("unit_cost", "0").replace(",", "."))
+            if cost < 0 or cost > 1000000:
+                raise ValueError
         except ValueError:
             flash("Geçerli bir maliyet girin.", "danger")
             return redirect(url_for("dashboard.product_costs"))
@@ -1649,36 +1513,42 @@ def product_costs():
     days = days if days in (1, 7, 30, 90, 365) else 30
     start_date = request.args.get("start_date", "").strip()
     end_date = request.args.get("end_date", "").strip()
-    today_local = datetime.now(TURKEY_TZ).date()
-    start_day = _parse_date_value(start_date)
-    end_day = _parse_date_value(end_date)
-    if start_day or end_day:
-        # Yalnız bir tarih seçildiyse: başlangıç → bugüne kadar, bitiş → o günle biten 30 gün.
-        end_day = end_day or max(start_day, today_local)
-        start_day = start_day or end_day - timedelta(days=29)
-        if end_day < start_day:
-            start_day, end_day = end_day, start_day
-        start_date, end_date = start_day.isoformat(), end_day.isoformat()
-    else:
+    try:
+        custom_start = datetime.strptime(start_date, "%Y-%m-%d") if start_date else None
+        custom_end = datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1) if end_date else None
+    except ValueError:
+        custom_start, custom_end = None, None
         start_date, end_date = "", ""
-        end_day = today_local - timedelta(days=1) if days == 1 else today_local
-        start_day = end_day if days == 1 else today_local - timedelta(days=days - 1)
-    since, until = _utc_day_bounds(start_day, end_day)
     selected_platforms = [value.strip() for value in request.args.getlist("platform") if value.strip()]
     platform_filter = set(selected_platforms)
     search = request.args.get("q", "").strip().casefold()
+    if custom_start or custom_end:
+        since = custom_start
+        until = custom_end
+    elif days == 1:
+        # "Dün" tam takvim gününü ifade eder; UTC-naive sipariş tarihleriyle
+        # karşılaştırmak için Türkiye saatindeki sınırları UTC'ye çeviriyoruz.
+        today = datetime.now(TURKEY_TZ).date()
+        yesterday = TURKEY_TZ.localize(datetime.combine(today - timedelta(days=1), datetime.min.time()))
+        today_start = TURKEY_TZ.localize(datetime.combine(today, datetime.min.time()))
+        since = yesterday.astimezone(pytz.utc).replace(tzinfo=None)
+        until = today_start.astimezone(pytz.utc).replace(tzinfo=None)
+    else:
+        since = datetime.utcnow() - timedelta(days=days)
+        until = datetime.utcnow() + timedelta(seconds=1)
+    if until <= since:
+        since = datetime.utcnow() - timedelta(days=days)
+        until = datetime.utcnow() + timedelta(seconds=1)
+        start_date, end_date = "", ""
     rows = ProductCost.query.filter_by(user_id=current_user.id).all()
     costs = {" ".join((r.product_name or "").casefold().split()): r for r in rows}
     aliases = _product_aliases(current_user.id)
-    period_orders = Order.query.filter(Order.user_id == current_user.id, Order.created_at >= since, Order.created_at < until).all()
-    if platform_filter:
-        period_orders = [o for o in period_orders if o.platform in platform_filter]
     products = {}
-    for order in period_orders:
+    for order in Order.query.filter(Order.user_id == current_user.id, Order.created_at >= since, Order.created_at < until).all():
         if platform_filter and order.platform not in platform_filter:
             continue
         # Karlılıkta teslim edilen siparişler dahil, yalnızca iptal/iade hariçtir.
-        if _is_cancelled_order(order) or _is_refunded_order(order):
+        if order.status in PROBLEM_STATUSES:
             continue
         data = _parse_raw_json(order.raw_json)
         for item in _cost_product_lines(order.platform, data, aliases):
@@ -1701,7 +1571,7 @@ def product_costs():
     all_expenses = PlatformExpense.query.filter_by(user_id=current_user.id).all()
     expenses = [e for e in all_expenses if not platform_filter or e.platform in platform_filter or e.platform == "genel"]
     order_counts = {}
-    for order in period_orders:
+    for order in Order.query.filter(Order.user_id == current_user.id, Order.created_at >= since, Order.created_at < until).all():
         if (not platform_filter or order.platform in platform_filter) and not _is_cancelled_order(order) and not _is_refunded_order(order):
             order_counts[order.platform] = order_counts.get(order.platform, 0) + 1
     order_counts["genel"] = sum(order_counts.values())
@@ -1709,8 +1579,8 @@ def product_costs():
         e.amount * order_counts.get(e.platform, 0) if e.expense_type == "per_order" else e.amount
         for e in expenses
     )
-    period_end_date = end_day
-    month_start = start_day.replace(day=1)
+    period_end_date = (until - timedelta(microseconds=1)).date()
+    month_start = since.date().replace(day=1)
     last_month_start = period_end_date.replace(day=1)
     monthly_expenses = MonthlyExpense.query.filter(
         MonthlyExpense.user_id == current_user.id,
@@ -1722,7 +1592,7 @@ def product_costs():
     for expense in monthly_expenses:
         month_days = monthrange(expense.month.year, expense.month.month)[1]
         month_end = expense.month + timedelta(days=month_days)
-        overlap_start = max(start_day, expense.month)
+        overlap_start = max(since.date(), expense.month)
         # The daily table is inclusive of period_end_date, so the monthly
         # total must count that final calendar day as well.
         overlap_end = min(period_end_date + timedelta(days=1), month_end)
@@ -1736,7 +1606,7 @@ def product_costs():
     cost_total = sum(r["total_cost"] or 0 for r in products.values())
     # Günlük özet: iptal/iade siparişleri hariç, ürün maliyeti ve platform kesintileri dahil.
     daily = {}
-    for order in period_orders:
+    for order in Order.query.filter(Order.user_id == current_user.id, Order.created_at >= since, Order.created_at < until).all():
         if platform_filter and order.platform not in platform_filter:
             continue
         if _is_cancelled_order(order) or _is_refunded_order(order):
@@ -1758,18 +1628,11 @@ def product_costs():
             product["revenue"] += item["revenue"]
             if saved:
                 product["cost"] += item["quantity"] * saved.unit_cost
-    for order, amount in claim_refunds(
-            [o for o in period_orders if not _is_cancelled_order(o) and not _is_refunded_order(o)],
-            [o for o in period_orders if _is_refunded_order(o)]):
-        row = daily.get(_turkey_calendar_date(order.created_at))
-        if row:
-            row["revenue"] -= amount
-            row["platform_revenue"][order.platform] = row["platform_revenue"].get(order.platform, 0.0) - amount
     try:
         advertising_expenses = (DailyAdvertisingExpense.query
                                 .filter(DailyAdvertisingExpense.user_id == current_user.id,
-                                        DailyAdvertisingExpense.day >= start_day,
-                                        DailyAdvertisingExpense.day <= end_day)
+                                        DailyAdvertisingExpense.day >= since.date(),
+                                        DailyAdvertisingExpense.day < until.date())
                                 .order_by(DailyAdvertisingExpense.day.desc()).all())
     except SQLAlchemyError:
         db.session.rollback()
@@ -1795,7 +1658,7 @@ def product_costs():
         row.setdefault("monthly_expense_details", [])
     for expense_month, allocations in monthly_daily_allocations.items():
         month_days = monthrange(expense_month.year, expense_month.month)[1]
-        first_day = max(start_day, expense_month)
+        first_day = max(since.date(), expense_month)
         last_day = min(period_end_date, expense_month + timedelta(days=month_days - 1))
         day = first_day
         while day <= last_day:
@@ -1926,8 +1789,6 @@ def profit_card():
         start_day = datetime.strptime(raw, "%Y-%m-%d").date() if raw else this_monday - timedelta(days=7)
     except ValueError:
         start_day = this_monday - timedelta(days=7)
-    if not 2015 <= start_day.year <= 2100:
-        start_day = this_monday - timedelta(days=7)
     start_day = start_day - timedelta(days=start_day.weekday())
     if start_day > this_monday:
         start_day = this_monday
@@ -1966,7 +1827,7 @@ def monthly_expenses():
         expense_id = request.form.get("expense_id", "").strip()
         try:
             month = datetime.strptime(raw_month, "%Y-%m").date().replace(day=1)
-            amount = parse_amount(request.form.get("expense_amount", "0"))
+            amount = float(request.form.get("expense_amount", "0").replace(",", "."))
             if not name or not 0 <= amount <= 100000000:
                 raise ValueError
         except (TypeError, ValueError):
@@ -2053,11 +1914,13 @@ def product_cost_entry():
         by_name = {" ".join((row.product_name or "").casefold().split()): row for row in existing}
         for index, name in enumerate(names):
             name = name.strip()[:180]
-            raw = request.form.get(f"unit_cost_{index}", "").strip()
+            raw = request.form.get(f"unit_cost_{index}", "").strip().replace(",", ".")
             if not name or not raw:
                 continue
             try:
-                amount = parse_amount(raw, 0, 1000000)
+                amount = float(raw)
+                if amount < 0 or amount > 1000000:
+                    continue
             except ValueError:
                 continue
             key = " ".join(name.casefold().split())
@@ -2073,16 +1936,16 @@ def product_cost_entry():
         return redirect(url_for("dashboard.product_cost_entry"))
 
     since = datetime.utcnow() - timedelta(days=365)
-    names = {}
+    names = set()
     aliases = _product_aliases(current_user.id)
     for order in Order.query.filter(Order.user_id == current_user.id, Order.created_at >= since).all():
         if _is_cancelled_order(order) or _is_refunded_order(order):
             continue
         for item in _cost_product_lines(order.platform, _parse_raw_json(order.raw_json), aliases):
-            names.setdefault(_norm_product(item["name"]), " ".join(item["name"].split()))
+            names.add(" ".join(item["name"].casefold().split()))
     existing = ProductCost.query.filter_by(user_id=current_user.id).all()
     cost_names = {" ".join((row.product_name or "").casefold().split()) for row in existing}
-    missing = sorted((name for key, name in names.items() if key not in cost_names), key=str.casefold)
+    missing = sorted((name for name in names if name not in cost_names), key=str.casefold)
     expense_since = datetime.utcnow() - timedelta(days=30)
     platform_expenses = PlatformExpense.query.filter_by(user_id=current_user.id).order_by(PlatformExpense.platform, PlatformExpense.name).all()
     order_counts = {}
@@ -2124,11 +1987,13 @@ def saved_costs_update():
         raw = request.form.get(f"saved_cost_{row_id}")
         if raw is None:
             continue
-        raw = raw.strip()
+        raw = raw.strip().replace(",", ".")
         if not raw:
             continue
         try:
-            amount = parse_amount(raw, 0, 1000000)
+            amount = float(raw)
+            if amount < 0 or amount > 1000000:
+                raise ValueError
         except ValueError:
             invalid += 1
             continue
@@ -2362,7 +2227,7 @@ def update_getir_order_status(order_id):
         flash("Bu sipariş durumu için Getir işlemi kullanılamaz.", "warning")
         return _order_action_redirect(order)
     if selected.get("disabled"):
-        flash(selected.get("disabled_reason") or "Bu işlem için biraz beklemek gerekiyor.", "warning")
+        flash(selected.get("disabled_reason") or "Bu islem icin biraz beklemek gerekiyor.", "warning")
         return _order_action_redirect(order)
 
     intg = Integration.query.filter_by(user_id=current_user.id, platform="getir", is_active=True).first()
@@ -2403,7 +2268,7 @@ def update_trendyolgo_order(order_id):
     detail = _order_detail_context(order)
     selected = {item["action"]: item for item in _tgo_order_actions(order, detail)}.get(action)
     if not selected:
-        flash("Bu Trendyol Go siparişi için işlem kullanılamaz.", "warning")
+        flash("Bu Trendyol Go siparisi icin islem kullanilamaz.", "warning")
         return _order_action_redirect(order)
 
     intg = Integration.query.filter_by(user_id=current_user.id, platform=order.platform, is_active=True).first()
@@ -2429,11 +2294,11 @@ def update_trendyolgo_order(order_id):
         intg.last_sync_at = datetime.utcnow()
         intg.last_error = None
         db.session.commit()
-        flash(f"Trendyol Go işlemi gönderildi: {selected['label']}", "success")
+        flash(f"Trendyol Go islemi gonderildi: {selected['label']}", "success")
     except Exception as e:
-        intg.last_error = f"Trendyol Go sipariş işlemi: {e}"[:300]
+        intg.last_error = f"Trendyol Go siparis islemi: {e}"[:300]
         db.session.commit()
-        flash(f"Trendyol Go işlemi gönderilemedi: {e}", "danger")
+        flash(f"Trendyol Go islemi gonderilemedi: {e}", "danger")
     return _order_action_redirect(order)
 
 
@@ -2791,30 +2656,18 @@ def _apply_status_group_filter(query, group: str, now: datetime):
     return query
 
 
-def _utc_day_bounds(start_day, end_day):
-    """Türkiye takvimindeki [start_day..end_day] aralığının UTC (saat dilimsiz) sınırları."""
-    start = TURKEY_TZ.localize(datetime.combine(start_day, datetime.min.time()))
-    end = TURKEY_TZ.localize(datetime.combine(end_day + timedelta(days=1), datetime.min.time()))
-    return start.astimezone(pytz.utc).replace(tzinfo=None), end.astimezone(pytz.utc).replace(tzinfo=None)
-
-
-def _valid_day(value: str):
-    """YYYY-AA-GG; anlamsız yıllar (0001, 9999 …) tarih hesabını taşırdığı için geçersiz sayılır."""
+def _parse_date_start(value: str):
+    if not value:
+        return None
     try:
-        day = datetime.strptime((value or "").strip(), "%Y-%m-%d").date()
+        return datetime.strptime(value, "%Y-%m-%d")
     except ValueError:
         return None
-    return day if 2015 <= day.year <= 2100 else None
-
-
-def _parse_date_start(value: str):
-    day = _valid_day(value)
-    return _utc_day_bounds(day, day)[0] if day else None
 
 
 def _parse_date_end(value: str):
-    day = _valid_day(value)
-    return _utc_day_bounds(day, day)[1] if day else None
+    start = _parse_date_start(value)
+    return start + timedelta(days=1) if start else None
 
 
 def _status_filter(group: str) -> dict:
@@ -2864,25 +2717,8 @@ def _active_order_row(order: Order, now: datetime, include_quick_action: bool = 
     if include_quick_action:
         raw = _parse_raw_json(order.raw_json)
         row["items_summary"] = _active_order_items_summary(order, raw)
-        row["lines"] = _ticket_lines(order)
         row["quick_action"] = _quick_accept_action(order, raw)
     return row
-
-
-def _ticket_lines(order: Order) -> list:
-    """Fiş kartında ürünler alt alta: adet, ad ve seçenekler (mutfakta bir bakışta okunsun)."""
-    try:
-        items = _order_detail_context(order).get("items") or []
-    except Exception:  # noqa: BLE001 — bozuk içerik ekranı düşürmesin; özet metin gösterilir
-        return []
-    lines = []
-    for item in items:
-        extras = [str(x) for x in item.get("details") or [] if x]
-        extras += [str(o.get("label")) for o in item.get("options") or [] if isinstance(o, dict) and o.get("label")]
-        if item.get("note"):
-            extras.append(f"Not: {item['note']}")
-        lines.append({"qty": item.get("quantity") or 1, "name": item.get("name") or "Ürün", "extras": extras})
-    return lines
 
 
 def _active_order_items_summary(order: Order, raw: dict) -> str:
@@ -3016,21 +2852,21 @@ def _tgo_order_actions(order: Order, detail: dict = None) -> list:
         actions.append({
             "action": "pick",
             "api_action": "pick",
-            "label": "Siparişi onayla",
+            "label": "Siparisi onayla",
             "next_status": "Picking",
         })
     elif package_status == "Picking":
         actions.append({
             "action": "invoice",
             "api_action": "invoice",
-            "label": "Hazırlandı yap",
+            "label": "Hazirlandi yap",
             "next_status": "Invoiced",
         })
     elif package_status == "Invoiced" and order.platform == TGO_FOOD_PLATFORM:
         actions.append({
             "action": "ship",
             "api_action": "ship",
-            "label": "Yola çıktı yap",
+            "label": "Yola cikti yap",
             "next_status": "Shipped",
         })
     elif package_status == "Shipped" and order.platform == TGO_FOOD_PLATFORM:
@@ -3426,7 +3262,7 @@ def _build_heatmap(counts, totals, occurrences, day_names) -> dict:
                 "per_week": c / weeks,
                 "level": 0 if not c or not peak else min(5, 1 + int(4 * c / peak)),
             })
-        rows.append({"name": day_names[d], "short": DAYS_TR_SHORT[d], "cells": cells,
+        rows.append({"name": day_names[d], "short": day_names[d][:3], "cells": cells,
                      "count": sum(counts[d][h] for h in hours)})
     all_count = sum(sum(r) for r in counts)
     morning = sum(counts[d][h] for d in range(7) for h in range(0, 11))
@@ -3495,7 +3331,6 @@ def _build_analytics_summary(orders: list, start_date, end_date) -> dict:
         top_platform = max(day_platforms[index], key=day_platforms[index].get) if day_platforms[index] else ""
         weekday_rows.append({
             "name": name,
-            "short": DAYS_TR_SHORT[index],
             "count": day_counts[index],
             "total": day_totals[index],
             "occurrences": occurrences[index],
@@ -3562,10 +3397,11 @@ def _apply_report_date_filter(query, start_date, end_date):
 def _parse_date_value(value: str):
     if not value:
         return None
-    day = _valid_day(value)
-    if not day:
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except ValueError:
         flash("Tarih alanlarından biri okunamadı.", "warning")
-    return day
+        return None
 
 
 def _build_report_summary(orders: list) -> dict:
@@ -3577,7 +3413,7 @@ def _build_report_summary(orders: list) -> dict:
         "gross_count": len(orders),
         "gross_total": _sum_orders(orders),
         "valid_count": len(valid),
-        "valid_total": _sum_orders(valid) - sum(amount for _o, amount in claim_refunds(valid, refunded)),
+        "valid_total": _sum_orders(valid),
         "cancelled_count": len(cancelled),
         "cancelled_total": _sum_orders(cancelled),
         "refunded_count": len(refunded),
@@ -3650,15 +3486,8 @@ def _report_products(orders: list, max_items: int = 15) -> list:
                     continue
                 name = ys.item_name(item)
                 counts[name] = counts.get(name, 0) + ys.item_quantity(item)
-        elif order.platform == "adisyo":
-            for item in data.get("products") or []:
-                if isinstance(item, dict) and not item.get("child"):
-                    name, qty = str(item.get("name") or "Ürün"), float(item.get("quantity") or 0)
-                    counts[name] = counts.get(name, 0) + (int(qty) if qty.is_integer() else qty)
         else:
             for line in data.get("lines") or []:
-                if not isinstance(line, dict):
-                    continue
                 name = tgo.line_name(line) or "Ürün"
                 counts[name] = counts.get(name, 0) + tgo._line_quantity(line)
     return [
@@ -3775,8 +3604,6 @@ def _report_platforms(valid: list, cancelled: list, refunded: list) -> list:
             })
             bucket[f"{key}_count"] += 1
             bucket[f"{key}_total"] += order.total_price or 0
-    for order, amount in claim_refunds(valid, refunded):
-        grouped[order.platform]["valid_total"] -= amount
     return sorted(grouped.values(), key=lambda item: item["valid_total"], reverse=True)
 
 

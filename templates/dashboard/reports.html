@@ -1,13 +1,11 @@
 {% extends "dashboard/_layout.html" %}
 {% block title %}Raporlar · SiparişGeldi{% endblock %}
 {% block panel %}
-{% from "_icons.html" import icon, pmark %}
 <div class="page-head">
   <div>
     <h1>Raporlar</h1>
     <div class="muted">{{ period_label }}</div>
   </div>
-  <a class="btn btn-ghost" href="{{ url_for('dashboard.reports_csv', period=filters.period, platform=filters.platform or None, date_from=filters.date_from, date_to=filters.date_to) }}">{{ icon('download', 16) }}Excel'e aktar</a>
 </div>
 
 <div class="card">
@@ -31,8 +29,6 @@
         <option value="hepsiburada" {{ 'selected' if filters.platform == 'hepsiburada' }}>Hepsiburada</option>
         <option value="migros" {{ 'selected' if filters.platform == 'migros' }}>Migros Yemek</option>
         <option value="yemeksepeti" {{ 'selected' if filters.platform == 'yemeksepeti' }}>Yemeksepeti</option>
-        <option value="getir" {{ 'selected' if filters.platform == 'getir' }}>Getir Yemek</option>
-        <option value="adisyo" {{ 'selected' if filters.platform == 'adisyo' }}>Adisyo</option>
       </select>
     </div>
     <div class="field">
@@ -52,11 +48,11 @@
 
 <div class="stats">
   <div class="stat"><div class="v">{{ summary.valid_count }}</div><div class="l">Geçerli sipariş</div></div>
-  <div class="stat"><div class="v">{{ (summary.valid_total)|para }}</div><div class="l">Net satış</div></div>
+  <div class="stat"><div class="v">{{ '%.2f'|format(summary.valid_total) }} ₺</div><div class="l">Net satış</div></div>
   <div class="stat"><div class="v">{{ summary.cancelled_count }}</div><div class="l">İptal sipariş</div></div>
-  <div class="stat"><div class="v">{{ (summary.cancelled_total)|para }}</div><div class="l">İptal toplamı</div></div>
+  <div class="stat"><div class="v">{{ '%.2f'|format(summary.cancelled_total) }} ₺</div><div class="l">İptal toplamı</div></div>
   <div class="stat"><div class="v">{{ summary.refunded_count }}</div><div class="l">İade sipariş</div></div>
-  <div class="stat"><div class="v">{{ (summary.refunded_total)|para }}</div><div class="l">İade toplamı</div></div>
+  <div class="stat"><div class="v">{{ '%.2f'|format(summary.refunded_total) }} ₺</div><div class="l">İade toplamı</div></div>
 </div>
 
 <div class="grid-2">
@@ -84,16 +80,15 @@
     {% if summary.platforms %}
       {% for item in summary.platforms %}
       <div class="row">
-        {{ pmark(item.platform) }}
-        <div class="row-main" style="flex:1;display:block">
+        <div>
           <strong>{{ platform_label(item.platform) }}</strong><br>
           <span class="muted">
             {{ item.valid_count }} geçerli
-            · {{ item.cancelled_count }} iptal / {{ (item.cancelled_total)|para }}
-            · {{ item.refunded_count }} iade / {{ (item.refunded_total)|para }}
+            · {{ item.cancelled_count }} iptal / {{ '%.2f'|format(item.cancelled_total) }} ₺
+            · {{ item.refunded_count }} iade / {{ '%.2f'|format(item.refunded_total) }} ₺
           </span>
         </div>
-        <strong>{{ (item.valid_total)|para }}</strong>
+        <strong>{{ '%.2f'|format(item.valid_total) }} ₺</strong>
       </div>
       {% endfor %}
     {% else %}
@@ -106,7 +101,7 @@
   <div class="section-head">
     <div>
       <div class="card-title">Siparişler</div>
-      <div class="muted">Son 50 kayıt · toplam {{ summary.gross_count }} sipariş · brüt {{ (summary.gross_total)|para }}</div>
+      <div class="muted">Son 50 kayıt · toplam {{ summary.gross_count }} sipariş · brüt {{ '%.2f'|format(summary.gross_total) }} ₺</div>
     </div>
   </div>
   {% if orders %}
@@ -118,9 +113,9 @@
       {% for o in orders %}
       <tr>
         <td><a class="table-link" href="{{ url_for('dashboard.order_detail', order_id=o.id) }}">#{{ o.order_number or o.external_id }}</a></td>
-        <td><span class="inline">{{ pmark(o.platform) }}{{ platform_label(o.platform) }}</span></td>
+        <td>{{ platform_label(o.platform) }}</td>
         <td><span class="badge {{ status_color(o.status) }}">{{ status_label(o.status) }}</span></td>
-        <td>{{ (o.total_price or 0)|para }}</td>
+        <td>{{ '%.2f'|format(o.total_price or 0) }} ₺</td>
         <td class="muted">{{ (o.created_at|yerel).strftime('%d.%m %H:%M') if o.created_at else '—' }}</td>
       </tr>
       {% endfor %}

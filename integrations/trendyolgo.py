@@ -4,14 +4,12 @@ Kanıtlanmış tek-kullanıcılı bottan uyarlanmıştır (auth başlığı, end
 mesaj formatları). Her çağrı kullanıcının kendi credential'larıyla yapılır.
 """
 import base64
-import html
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 import requests
 
 PROD_BASE = "https://api.tgoapis.com"
 SERVICE_MEAL = "meal"
 SERVICE_GROCERY = "grocery"
-MAX_ORDER_PAGES = 10
 
 # Yeni sipariş için tam detay bildirimi verilecek statüler
 NEW_ORDER_STATUSES = {"Created", "Picking"}
@@ -56,12 +54,7 @@ def test_connection(supplier_id: str, api_key: str, api_secret: str, service: st
 
 
 def _timestamp_ms(value: datetime = None) -> int:
-    """Saat dilimsiz değerler UTC'dir; sunucunun yerel saatine göre kaymasın."""
-    if not value:
-        return None
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    return int(value.timestamp() * 1000)
+    return int(value.timestamp() * 1000) if value else None
 
 
 def _status_values(statuses) -> list:
@@ -120,23 +113,11 @@ def get_orders(supplier_id: str, api_key: str, api_secret: str,
 
 
 def _get_order_page(url: str, supplier_id: str, api_key: str, api_secret: str, params) -> list:
-    """Tüm sayfaları çeker. Yalnız ilk 50 paketi okumak yoğun günde siparişlerin kaçmasına yol açardı."""
-    base = [(k, v) for k, v in params if k != "page"]
-    size = int(dict(params).get("size") or 50)
-    orders, seen = [], set()
-    for page in range(MAX_ORDER_PAGES):
-        r = requests.get(url, headers=_headers(supplier_id, api_key, api_secret),
-                         params=[("page", page)] + base, timeout=15)
-        r.raise_for_status()
-        data = r.json()
-        content = data.get("content") or []
-        fresh = [o for o in content if isinstance(o, dict) and str(o.get("id") or id(o)) not in seen]
-        seen.update(str(o.get("id") or id(o)) for o in fresh)
-        orders.extend(fresh)
-        total_pages = data.get("totalPages")
-        if len(content) < size or not fresh or (isinstance(total_pages, int) and page + 1 >= total_pages):
-            break
-    return orders
+    r = requests.get(url, headers=_headers(supplier_id, api_key, api_secret),
+                     params=params,
+                     timeout=15)
+    r.raise_for_status()
+    return r.json().get("content", [])
 
 
 def _get_orders_status_by_status(url: str, supplier_id: str, api_key: str, api_secret: str,
@@ -169,8 +150,8 @@ def get_claims(supplier_id: str, api_key: str, api_secret: str, since: datetime 
     url = f"{PROD_BASE}/integrator/claim/{service}/suppliers/{supplier_id}/claims"
     now = datetime.utcnow()
     since = since or (now - timedelta(days=1))
-    start_ms = _timestamp_ms(since)
-    end_ms = _timestamp_ms(now)
+    start_ms = int(since.timestamp() * 1000)
+    end_ms = int(now.timestamp() * 1000)
     claims = []
     seen = set()
     for status in CLAIM_STATUSES:
@@ -245,7 +226,7 @@ def update_package_status(supplier_id: str, api_key: str, api_secret: str, packa
                 "invoiceTaxAmount": 0.0,
             }
     if not endpoint:
-        raise ValueError("Geçersiz Trendyol Go sipariş aksiyonu")
+        raise ValueError("Gecersiz Trendyol Go siparis aksiyonu")
     return _request("PUT", endpoint, supplier_id, api_key, api_secret, body)
 
 
@@ -254,7 +235,7 @@ def set_store_working_status(supplier_id: str, store_id: str, api_key: str, api_
     service = _service(service)
     status = str(working_status or "").strip().upper()
     if status not in {"OPEN", "CLOSED"}:
-        raise ValueError("Geçersiz Trendyol Go restoran durumu")
+        raise ValueError("Gecersiz Trendyol Go restoran durumu")
     if service == SERVICE_GROCERY:
         endpoint = f"/integrator/store/{service}/suppliers/{supplier_id}/stores/{store_id}/working-status"
         return _request("PUT", endpoint, supplier_id, api_key, api_secret, {"workingStatus": status})
@@ -494,8 +475,8 @@ def format_new_order_message(order: dict) -> str:
     items_text = ""
     for ln in order.get("lines", []):
         qty = _line_quantity(ln)
-        items_text += f"  • {html.escape(line_name(ln))} x{qty}\n"
-        for detail in (html.escape(d, quote=False) for d in _line_detail_parts(ln)):
+        items_text += f"  • {line_name(ln)} x{qty}\n"
+        for detail in _line_detail_parts(ln):
             if detail.startswith("Cikarilacak:"):
                 items_text += f"    ❌ {detail.replace('Cikarilacak:', 'Çıkarılacak:', 1)}\n"
             elif detail.startswith("Urun notu:"):
@@ -522,7 +503,7 @@ def format_new_order_message(order: dict) -> str:
         f"⏱️ <b>Süre:</b> {eta}\n"
     )
     if note:
-        msg += f"📝 <b>Not:</b> {html.escape(str(note), quote=False)}\n"
+        msg += f"📝 <b>Not:</b> {note}\n"
     return msg
 
 
@@ -668,5 +649,5 @@ def format_claim_message(claim: dict) -> str:
         f"{'━'*28}\n"
         f"📋 <b>Sipariş No:</b> #{order_number}\n"
         f"ℹ️ <b>İade durumu:</b> {status}\n"
-        f"🛍️ <b>Kalemler:</b> {html.escape(items, quote=False)}\n"
+        f"🛍️ <b>Kalemler:</b> {items}\n"
     )

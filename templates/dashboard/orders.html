@@ -1,6 +1,6 @@
 {% extends "dashboard/_layout.html" %}
 {% set active = 'orders' %}
-{% from "_icons.html" import icon, pmark %}
+{% from "_icons.html" import icon %}
 {% block title %}Siparişler · SiparişGeldi{% endblock %}
 {% block panel %}
 <div class="page-head">
@@ -9,19 +9,8 @@
     <p class="muted page-sub">{{ orders.total }} sipariş · güncellendi {{ (now()|yerel).strftime('%H:%M') }}</p>
   </div>
   <div class="orders-head-actions">
-  <a class="btn btn-ghost btn-sm orders-refresh" href="{{ url_for('dashboard.orders', platform=platform or None, q=q or None, durum=durum or None) }}" aria-label="Siparişleri yenile">{{ icon('refresh', 16) }}<span>Yenile</span></a>
-  <a class="btn btn-ghost btn-sm" href="{{ url_for('dashboard.reports') }}">{{ icon('trend', 16) }}Raporlar</a>
-  </div>
-</div>
-<form method="get" class="orders-tools" role="search">
-    <div class="orders-search">{{ icon('search', 18) }}<label class="sr-only" for="orders-q">Ara</label><input id="orders-q" type="search" name="q" value="{{ q }}" placeholder="Sipariş no veya not ara" autocomplete="off"></div>
-    <label class="sr-only" for="orders-status">Durum</label>
-    <select id="orders-status" name="durum" onchange="this.form.submit()">
-      <option value="">Tüm durumlar</option>
-      <option value="tamamlanan" {{ 'selected' if durum=='tamamlanan' }}>Teslim edilen</option>
-      <option value="iptal" {{ 'selected' if durum=='iptal' }}>İptal</option>
-      <option value="iade" {{ 'selected' if durum=='iade' }}>İade</option>
-    </select>
+  <a class="btn btn-ghost btn-sm orders-refresh" href="{{ url_for('dashboard.orders', platform=platform or None) }}" aria-label="Siparişleri yenile">{{ icon('refresh', 16) }}<span>Yenile</span></a>
+  <form method="get" class="inline">
     <label class="sr-only" for="orders-platform">Platform</label>
     <select id="orders-platform" name="platform" onchange="this.form.submit()">
       <option value="">Tüm platformlar</option>
@@ -33,7 +22,9 @@
       <option value="yemeksepeti" {{ 'selected' if platform=='yemeksepeti' }}>Yemeksepeti</option>
       <option value="adisyo" {{ 'selected' if platform=='adisyo' }}>Adisyo</option>
     </select>
-</form>
+  </form>
+  </div>
+</div>
 <style>
 .orders-head-actions{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .orders-refresh{display:inline-flex;align-items:center;gap:.35rem;min-height:40px}
@@ -53,32 +44,28 @@
 
 <div class="card order-list-card">
   {% if orders.items %}
-  {% for d in days %}
-  <h2 class="order-day">{{ d.label }}</h2>
   <div class="order-list" role="list">
-    {% for o in d.orders %}
+    {% for o in orders.items %}
     <a class="order-list-row" role="listitem" href="{{ url_for('dashboard.order_detail', order_id=o.id) }}">
-      {{ pmark(o.platform) }}
       <div class="olr-main">
         <strong>#{{ o.order_number or o.external_id }}</strong>
-        <span class="muted">{{ (o.created_at|yerel).strftime('%H:%M') if o.created_at else '—' }} · {{ platform_label(o.platform) }}{% if o.customer_note %} · <span class="olr-note">{{ o.customer_note }}</span>{% endif %}</span>
+        <span class="muted">{{ platform_label(o.platform) }} · {{ (o.created_at|yerel).strftime('%d.%m %H:%M') if o.created_at else '—' }}</span>
       </div>
       <span class="badge {{ status_color(o.status) }}">{{ status_label(o.status) }}</span>
-      <strong class="num olr-total">{{ (o.total_price or 0)|para }}</strong>
+      <strong class="num olr-total">{{ tl_amount(o.total_price or 0) }}</strong>
     </a>
     {% endfor %}
   </div>
-  {% endfor %}
 
   {% if orders.pages > 1 %}
   <div class="pagination">
-    {% if orders.has_prev %}<a class="btn btn-ghost btn-sm" href="{{ url_for('dashboard.orders', page=orders.prev_num, platform=platform or None, q=q or None, durum=durum or None) }}">Önceki</a>{% endif %}
+    {% if orders.has_prev %}<a class="btn btn-ghost btn-sm" href="{{ url_for('dashboard.orders', page=orders.prev_num, platform=platform) }}">Önceki</a>{% endif %}
     <span class="muted">Sayfa {{ orders.page }} / {{ orders.pages }}</span>
-    {% if orders.has_next %}<a class="btn btn-ghost btn-sm" href="{{ url_for('dashboard.orders', page=orders.next_num, platform=platform or None, q=q or None, durum=durum or None) }}">Sonraki</a>{% endif %}
+    {% if orders.has_next %}<a class="btn btn-ghost btn-sm" href="{{ url_for('dashboard.orders', page=orders.next_num, platform=platform) }}">Sonraki</a>{% endif %}
   </div>
   {% endif %}
   {% else %}
-  <div class="empty">{% if q %}“{{ q }}” için sipariş bulunamadı.{% else %}Bu filtrede sipariş yok.{% endif %}{% if q or platform or durum %} <a class="text-link" href="{{ url_for('dashboard.orders') }}">Filtreleri temizle</a>{% endif %}</div>
+  <div class="empty">Bu filtrede sipariş yok.</div>
   {% endif %}
 </div>
 {% endblock %}

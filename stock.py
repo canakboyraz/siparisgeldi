@@ -69,7 +69,7 @@ def parse_qty(raw):
         raw = raw.replace(".", "")
     raw = raw.replace(",", ".")
     value = float(raw)
-    if not 0 <= value <= 1_000_000:          # NaN da buraya düşer
+    if value < 0 or value > 1_000_000:
         raise ValueError("aralık dışı")
     return round(value, 3)
 
