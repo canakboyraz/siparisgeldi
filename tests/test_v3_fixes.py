@@ -15,7 +15,7 @@ from extensions import db
 from integrations import migros, trendyolgo as tgo
 from models import DailyAdvertisingExpense, Integration, Order, User
 from notifications import telegram
-from routes.dashboard import TURKEY_TZ, _build_report_summary, _today_hero, _utc_day_bounds
+from routes.dashboard import TURKEY_TZ, _build_report_summary, _daily_target, _today_hero, _utc_day_bounds
 from utils import money_text, parse_amount
 
 
@@ -193,13 +193,11 @@ class PanelTest(unittest.TestCase):
 
     def test_daily_target_and_sound_are_saved(self):
         self.client.post("/panel/hedef", data={"_csrf_token": "test", "target": "9.000"})
-        db.session.refresh(self.user)
-        self.assertEqual(self.user.daily_target, 9000)
+        self.assertEqual(_daily_target(self.user.id), 9000)
         self.assertIn("Hedefe", self.client.get("/panel/").text)
         self.client.post("/panel/hedef", data={"_csrf_token": "test", "target": ""})
         self.assertTrue(self.client.post("/panel/ses", data={"on": "1"}, headers={"X-CSRF-Token": "test"}).json["on"])
-        db.session.refresh(self.user)
-        self.assertIsNone(self.user.daily_target)
+        self.assertIsNone(_daily_target(self.user.id))
 
     def test_order_search_and_status(self):
         self.order("77123")

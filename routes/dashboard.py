@@ -12,7 +12,7 @@ import pytz
 
 from extensions import db
 from models import (Integration, Order, ProductCost, ProductAlias, PlatformExpense, DailyAdvertisingExpense,
-                    MonthlyExpense, PlatformCommission, AdisyoReport, AdisyoConnection)
+                    MonthlyExpense, PlatformCommission, AdisyoReport, AdisyoConnection, AppState)
 from integrations import getir, hepsiburada as hb, migros, posentegra as pe, trendyol_marketplace as tmp, trendyolgo as tgo, yemeksepeti as ys
 from notifications.dispatcher import send_to_user, record_whatsapp_result
 from utils import DAYS_TR, DAYS_TR_SHORT, claim_refunds, day_label, day_text, money_text, parse_amount, platform_label, status_label, to_local
@@ -132,7 +132,7 @@ def index():
                    .count()),
     }
     today_stats["platforms"] = _today_by_platform(integrations, todays_valid, today_stats["revenue"])
-    hero = _today_hero(todays, current_user.daily_target)
+    hero = _today_hero(todays, _daily_target(current_user.id))
     today_profit = None
     loss_alert = None
     if recent:
@@ -154,6 +154,12 @@ def index():
                            today_count=today_count, onboarding=onboarding,
                            loss_alert=loss_alert, today_stats=today_stats, hero=hero, today_profit=today_profit,
                            show_loss_details=_is_pro_user() or _can_use_multi_platform())
+
+
+def _daily_target(user_id: int):
+    """Günlük ciro hedefi (TL) ya da None."""
+    raw = AppState.get(f"daily_target:{user_id}") or ""
+    return int(raw) if raw.isdigit() and int(raw) > 0 else None
 
 
 def _today_hero(todays: list, target=None, now=None) -> dict:
@@ -225,8 +231,7 @@ def daily_target():
     except ValueError:
         flash("Hedefi sayı olarak yaz (ör. 5.000).", "warning")
         return redirect(url_for("dashboard.index"))
-    current_user.daily_target = value or None
-    db.session.commit()
+    AppState.set(f"daily_target:{current_user.id}", str(value or ""))
     flash(f"Günlük hedef {money_text(value)} olarak kaydedildi." if value else "Günlük hedef kaldırıldı.", "success")
     return redirect(url_for("dashboard.index"))
 

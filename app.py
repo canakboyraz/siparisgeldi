@@ -29,7 +29,6 @@ def _ensure_schema():
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS order_popup_sound VARCHAR(20) DEFAULT 'classic'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS receipt_width VARCHAR(10) DEFAULT '80mm'",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS receipt_footer VARCHAR(300)",
-            "ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_target INTEGER",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS feature_whatsapp BOOLEAN DEFAULT FALSE",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS feature_multi_platform BOOLEAN DEFAULT FALSE",
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS pro_started_at TIMESTAMP",
@@ -139,8 +138,6 @@ def _ensure_schema():
                 stmts.append("ALTER TABLE users ADD COLUMN receipt_width VARCHAR(10) DEFAULT '80mm'")
             if "receipt_footer" not in user_cols:
                 stmts.append("ALTER TABLE users ADD COLUMN receipt_footer VARCHAR(300)")
-            if "daily_target" not in user_cols:
-                stmts.append("ALTER TABLE users ADD COLUMN daily_target INTEGER")
             if "feature_whatsapp" not in user_cols:
                 stmts.append("ALTER TABLE users ADD COLUMN feature_whatsapp BOOLEAN DEFAULT FALSE")
             if "feature_multi_platform" not in user_cols:
@@ -239,12 +236,45 @@ def _ensure_schema():
     else:
         return
 
-    with db.engine.begin() as conn:
-        for s in stmts:
+    _run_postgres_statements(stmts)
+
+
+def _run_postgres_statements(stmts, attempts: int = 6):
+    """Şema güncellemelerini tek tek, kendi işleminde çalıştırır.
+
+    Tek işlemde yapıldığında bir hata (ör. o sırada çalışan eski sürümle kilitlenme) PostgreSQL'de
+    bütün güncellemeyi sessizce geri aldırıyor, yeni kolonu bekleyen her sayfa 500 veriyordu.
+    Var olan kolonlar için hiç kilit alınmaz; kilit bekleme kısa tutulup tekrar denenir."""
+    import re
+    import time
+    from sqlalchemy.exc import OperationalError
+
+    with db.engine.connect() as conn:
+        have = {(t, c) for t, c in conn.execute(text(
+            "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()"))}
+    for s in stmts:
+        m = re.match(r"ALTER TABLE (\w+) ADD COLUMN IF NOT EXISTS (\w+)", s)
+        if m and (m[1], m[2]) in have:
+            continue
+        for attempt in range(1, attempts + 1):
             try:
-                conn.execute(text(s))
-            except Exception as e:
+                with db.engine.begin() as conn:
+                    conn.execute(text("SET LOCAL lock_timeout = '4s'"))
+                    conn.execute(text(s))
+                break
+            except OperationalError as e:        # kilitlenme / kilit zaman aşımı: geçici
+                if attempt == attempts:
+                    if m:
+                        raise                     # eksik kolonla açılmaktansa süreç yeniden başlasın
+                    print(f"[SCHEMA] atlandi: {s} -> {e}")
+                    break
+                time.sleep(attempt)
+            except Exception as e:  # noqa: BLE001
+                if m:
+                    raise
                 print(f"[SCHEMA] atlandi: {s} -> {e}")
+                break
+
 
 def _pro_prices(cfg) -> dict:
     """Şablonlar için Pro fiyatları: aylık, yıllık, yıllığın aylık karşılığı ve kazanç."""

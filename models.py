@@ -48,7 +48,6 @@ class User(UserMixin, db.Model):
     order_popup_sound_enabled = db.Column(db.Boolean, default=False)
     order_popup_sound = db.Column(db.String(20), default="classic")
     receipt_width = db.Column(db.String(10), default="80mm")
-    daily_target = db.Column(db.Integer)          # günlük ciro hedefi (TL); boş = hedef yok
     receipt_footer = db.Column(db.String(300))   # her fişin en altına basılan kısa not (ör. iletişim)
 
     integrations = db.relationship("Integration", backref="user", lazy=True, cascade="all, delete-orphan")
