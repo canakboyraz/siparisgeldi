@@ -2463,3 +2463,10 @@ body.is-kiosk .ticket-no{font-size:1.45rem}
 .hd-split-note{display:flex;align-items:center;gap:.5rem;margin:.85rem 0 0;font-size:.8rem;color:#C6DCD2}
 .hd-split-note em{flex:none;width:3px;height:14px;border-radius:2px;background:#fff}
 @media (max-width:860px){.hd-split{order:0}.hd-chart{order:1}}
+
+/* Bugün kartı: geçen hafta / geçen ay kıyası */
+.hd-compare{display:inline-flex;gap:2px;margin-bottom:.9rem;padding:3px;border-radius:999px;background:rgba(0,0,0,.2)}
+.hd-compare a{display:inline-flex;align-items:center;min-height:38px;padding:0 .95rem;border-radius:999px;color:#DCEBE4;font-size:.86rem;font-weight:600;text-decoration:none}
+.hd-compare a:hover{color:#fff}
+.hd-compare a:active{background:rgba(255,255,255,.16)}
+.hd-compare a[aria-current]{background:#fff;color:#14532F}

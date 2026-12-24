@@ -15,7 +15,7 @@ from extensions import db
 from integrations import migros, trendyolgo as tgo
 from models import DailyAdvertisingExpense, Integration, Order, User
 from notifications import telegram
-from routes.dashboard import TURKEY_TZ, _build_report_summary, _daily_target, _today_hero, _utc_day_bounds
+from routes.dashboard import TURKEY_TZ, _build_report_summary, _daily_target, _same_day_last_month, _today_hero, _utc_day_bounds
 from utils import money_text, parse_amount
 
 
@@ -190,6 +190,24 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(round(hero["change"]), 50)
         self.assertEqual((hero["target_pct"], hero["target_left"]), (30, 700))
         self.assertEqual(hero["greeting"], "İyi günler")
+
+    def test_hero_can_compare_with_same_date_last_month(self):
+        now = TURKEY_TZ.localize(datetime(2026, 12, 24, 19, 0))
+        start, _ = _utc_day_bounds(now.date(), now.date())
+        month, _ = _utc_day_bounds(datetime(2026, 11, 24).date(), datetime(2026, 11, 24).date())
+        today = [self.order(1, 300, when=start + timedelta(hours=11))]
+        self.order(2, 400, when=month + timedelta(hours=12))
+        self.order(3, 150, when=month + timedelta(hours=21))                     # bu saatten sonra
+        self.order(4, 900, when=start - timedelta(days=7) + timedelta(hours=12))  # geçen hafta
+        with self.app.test_request_context(), mock.patch("routes.dashboard.current_user", self.user):
+            hero = _today_hero(today, None, now, compare="ay")
+            week = _today_hero(today, None, now)
+        self.assertEqual((hero["last_now"], hero["last_total"], hero["last_name"]), (400, 550, "24 Kasım Salı"))
+        self.assertEqual((week["last_now"], week["last_name"], week["compare"]), (900, "geçen perşembe", "hafta"))
+        for day, expected in (((2026, 3, 31), (2026, 2, 28)), ((2028, 3, 30), (2028, 2, 29)), ((2027, 1, 5), (2026, 12, 5))):
+            self.assertEqual(_same_day_last_month(datetime(*day).date()), datetime(*expected).date())
+        self.assertRegex(self.client.get("/panel/?kiyas=ay").text, r'aria-current="true">Geçen ay')
+        self.assertRegex(self.client.get("/panel/?kiyas=x").text, r'aria-current="true">Geçen hafta')
 
     def test_hero_splits_change_by_platform(self):
         now = TURKEY_TZ.localize(datetime(2026, 12, 22, 23, 0))

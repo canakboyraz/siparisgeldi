@@ -30,14 +30,17 @@
 
 <section class="hero-day" aria-label="Bugünün cirosu">
   <div class="hd-main">
+    <nav class="hd-compare" aria-label="Neyle kıyaslansın">
+      {% for key, label in [('hafta', 'Geçen hafta'), ('ay', 'Geçen ay')] %}<a href="{{ url_for('dashboard.index', kiyas='ay' if key == 'ay' else none) }}"{% if hero.compare == key %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
     <div class="hd-label">Bugünkü ciro</div>
     <div class="hd-total">{{ hero.total|para }}</div>
     {% if hero.change is not none %}
-    <div class="hd-change {{ 'is-up' if hero.change >= 0 else 'is-down' }}"><b>{{ '▲' if hero.change >= 0 else '▼' }} {% if hero.change >= 300 %}{{ '%.0f'|format(hero.change / 100 + 1) }} katı{% else %}%{{ '%.0f'|format(hero.change|abs) }}{% endif %}</b> geçen {{ hero.last_name }} bu saatte {{ tl_amount(hero.last_now) }} idi</div>
+    <div class="hd-change {{ 'is-up' if hero.change >= 0 else 'is-down' }}"><b>{{ '▲' if hero.change >= 0 else '▼' }} {% if hero.change >= 300 %}{{ '%.0f'|format(hero.change / 100 + 1) }} katı{% else %}%{{ '%.0f'|format(hero.change|abs) }}{% endif %}</b> {{ hero.last_name }} bu saatte {{ tl_amount(hero.last_now) }} idi</div>
     {% elif hero.has_last %}
-    <div class="hd-change">Geçen {{ hero.last_name }} bu saatte henüz satış yoktu</div>
+    <div class="hd-change">{{ hero.last_name[:1]|upper }}{{ hero.last_name[1:] }} bu saatte henüz satış yoktu</div>
     {% else %}
-    <div class="hd-change">Geçen {{ hero.last_name }} satış kaydı yok</div>
+    <div class="hd-change">{{ hero.last_name[:1]|upper }}{{ hero.last_name[1:] }} satış kaydı yok</div>
     {% endif %}
     {% if hero.target %}
     <div class="hd-goal {{ 'is-done' if hero.target_pct >= 100 }}">
@@ -62,29 +65,29 @@
   <div class="hd-split">
     <div class="hd-split-head">
       <h2>Platform platform</h2>
-      <p>{% if hero.split.worst %}En çok düşen: <b>{{ platform_label(hero.split.worst.platform) }}</b>, {{ tl_amount(-hero.split.worst.diff) }} eksik{% elif hero.split.best %}En çok artan: <b>{{ platform_label(hero.split.best.platform) }}</b>, {{ tl_amount(hero.split.best.diff) }} fazla{% elif hero.has_last %}Hepsi geçen {{ hero.last_name }} gibi{% endif %}</p>
+      <p>{% if hero.split.worst %}En çok düşen: <b>{{ platform_label(hero.split.worst.platform) }}</b>, {{ tl_amount(-hero.split.worst.diff) }} eksik{% elif hero.split.best %}En çok artan: <b>{{ platform_label(hero.split.best.platform) }}</b>, {{ tl_amount(hero.split.best.diff) }} fazla{% elif hero.has_last %}Hepsi {{ hero.last_name }} gibi{% endif %}</p>
     </div>
     <ul>
       {% for r in hero.split.rows %}
       <li class="{{ platform_mark(r.platform)[1] }} is-{{ r.state }}">
         {{ pmark(r.platform) }}
-        <div class="hd-sp-name"><strong>{{ platform_label(r.platform) }}</strong><span>{{ r.orders }} sipariş{% if r.last_orders %}, geçen {{ hero.last_name }} {{ r.last_orders }}{% endif %}</span></div>
+        <div class="hd-sp-name"><strong>{{ platform_label(r.platform) }}</strong><span>{{ r.orders }} sipariş{% if r.last_orders %}, {{ hero.last_short }} {{ r.last_orders }}{% endif %}</span></div>
         <div class="hd-sp-val"><strong>{{ tl_amount(r.total) }}</strong>
           {% if r.change is none %}<span class="hd-chip">{{ 'Yeni satış' if r.total else 'Satış yok' }}</span>
           {% elif r.state == 'same' %}<span class="hd-chip">Normal</span>
           {% else %}<span class="hd-chip">{{ '▲' if r.state == 'up' else '▼' }} {% if r.change >= 300 %}{{ '%.0f'|format(r.change / 100 + 1) }} katı{% else %}%{{ '%.0f'|format(r.change|abs) }}{% endif %}</span>{% endif %}</div>
-        <div class="hd-sp-bar" role="img" aria-label="Geçen {{ hero.last_name }} bu saatte {{ tl_amount(r.last) }}"><i style="width:{{ '%.1f'|format(r.bar) }}%"></i>{% if r.last > 0 %}<em style="left:{{ '%.1f'|format(r.mark) }}%"></em>{% endif %}</div>
+        <div class="hd-sp-bar" role="img" aria-label="{{ hero.last_name[:1]|upper }}{{ hero.last_name[1:] }} bu saatte {{ tl_amount(r.last) }}"><i style="width:{{ '%.1f'|format(r.bar) }}%"></i>{% if r.last > 0 %}<em style="left:{{ '%.1f'|format(r.mark) }}%"></em>{% endif %}</div>
       </li>
       {% endfor %}
     </ul>
-    <p class="hd-split-note"><em aria-hidden="true"></em>Çizgi, geçen {{ hero.last_name }} bu saatteki ciro. İptal ve iadeler hariç.</p>
+    <p class="hd-split-note"><em aria-hidden="true"></em>Çizgi, {{ hero.last_name }} bu saatteki ciro. İptal ve iadeler hariç.</p>
   </div>
   {% endif %}
   {% if hero.has_chart %}
-  <figure class="hd-chart" data-chart='{{ {"today": hero.today, "last": hero.last, "first": hero.first}|tojson }}'>
-    <figcaption><span class="hd-key is-today">Bugün</span><span class="hd-key is-last">Geçen {{ hero.last_name }}</span></figcaption>
+  <figure class="hd-chart" data-chart='{{ {"today": hero.today, "last": hero.last, "first": hero.first, "label": "Geçen ay" if hero.compare == "ay" else "Geçen hafta"}|tojson }}'>
+    <figcaption><span class="hd-key is-today">Bugün</span><span class="hd-key is-last">{{ hero.last_name[:1]|upper }}{{ hero.last_name[1:] }}</span></figcaption>
     <div class="hd-plot">
-      <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Saat saat biriken ciro: bugün {{ hero.total|para }}, geçen {{ hero.last_name }} gün sonu {{ hero.last_total|para }}">
+      <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img" aria-label="Saat saat biriken ciro: bugün {{ hero.total|para }}, {{ hero.last_name }} gün sonu {{ hero.last_total|para }}">
         <line class="hd-base" x1="0" y1="150" x2="600" y2="150"/>
         {% if hero.area %}<path class="hd-area" d="{{ hero.area }}"/>{% endif %}
         {% if hero.last_line %}<path class="hd-last" d="{{ hero.last_line }}"/>{% endif %}
@@ -267,7 +270,7 @@ c.querySelector('[data-onboarding-close]').addEventListener('click',function(){c
     tip.classList.toggle("is-left", x > 0.6);
     tip.textContent = "";
     [[("0" + (h % 24)).slice(-2) + ":00'a kadar", "t"], ["Bugün  " + (h <= end ? tl(at(data.today, h) || 0) : "—"), ""],
-     ["Geçen hafta  " + tl(at(data.last, h) || 0), ""]].forEach(function (row) {
+     [data.label + "  " + tl(at(data.last, h) || 0), ""]].forEach(function (row) {
       var d = document.createElement("div"); d.textContent = row[0]; if (row[1]) d.className = "hd-tip-t"; tip.appendChild(d);
     });
     cross.hidden = tip.hidden = false;

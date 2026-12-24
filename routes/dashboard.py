@@ -114,7 +114,7 @@ def index():
                    .filter(or_(Order.status.is_(None), ~Order.status.in_(sorted(ACTIVE_EXCLUDED_STATUSES))))
                    .count()),
     }
-    hero = _today_hero(todays, _daily_target(current_user.id),
+    hero = _today_hero(todays, _daily_target(current_user.id), compare=request.args.get("kiyas", ""),
                        platforms=[i.platform for i in integrations if i.is_active])
     today_profit = None
     loss_alert = None
@@ -146,7 +146,7 @@ def _daily_target(user_id: int):
 
 
 def _platform_split(platforms, today_ev, last_ev, now_hour) -> dict:
-    """Her platformun bugünkü cirosu, geçen haftanın aynı günü ve AYNI SAATİYLE yan yana.
+    """Her platformun bugünkü cirosu, kıyas gününün AYNI SAATİYLE yan yana.
 
     %15'ten ya da 250 TL'den küçük fark "normal" sayılır; tek siparişlik oynama kırmızı yanmasın."""
     rows = {p: {"platform": p, "total": 0.0, "orders": 0, "last": 0.0, "last_orders": 0} for p in platforms}
@@ -171,11 +171,20 @@ def _platform_split(platforms, today_ev, last_ev, now_hour) -> dict:
             "best": best if best and best["state"] == "up" else None}
 
 
-def _today_hero(todays: list, target=None, now=None, platforms=()) -> dict:
-    """Ana ekrandaki "bugün" kartı: saat saat biriken ciro ve geçen haftanın aynı günü."""
+def _same_day_last_month(day):
+    """24 Aralık -> 24 Kasım; o gün yoksa ayın son günü (31 Mart -> 28/29 Şubat)."""
+    last = day.replace(day=1) - timedelta(days=1)
+    return last.replace(day=min(day.day, last.day))
+
+
+def _today_hero(todays: list, target=None, now=None, platforms=(), compare="") -> dict:
+    """Ana ekrandaki "bugün" kartı: saat saat biriken ciro ve kıyas günü.
+
+    Kıyas günü geçen haftanın aynı günü, compare="ay" ise geçen ayın aynı tarihi."""
     now = now or datetime.now(TURKEY_TZ)
     today = now.date()
-    last_day = today - timedelta(days=7)
+    monthly = compare == "ay"
+    last_day = _same_day_last_month(today) if monthly else today - timedelta(days=7)
     since, until = _utc_day_bounds(last_day, last_day)
     last = Order.query.filter(Order.user_id == current_user.id, Order.created_at >= since,
                               Order.created_at < until).all()
@@ -217,7 +226,9 @@ def _today_hero(todays: list, target=None, now=None, platforms=()) -> dict:
     tp, lp = points(today_s), points(last_s)
     line = lambda pts: "M" + " L".join(f"{x},{y}" for x, y in pts) if len(pts) > 1 else ""   # noqa: E731
     return {
-        "date": day_text(today), "last_name": DAYS_TR[last_day.weekday()].casefold(),
+        "date": day_text(today), "compare": "ay" if monthly else "hafta",
+        "last_name": day_text(last_day) if monthly else f"geçen {DAYS_TR[last_day.weekday()].casefold()}",
+        "last_short": "geçen ay" if monthly else f"geçen {DAYS_TR[last_day.weekday()].casefold()}",
         "greeting": ("Günaydın" if 5 <= now.hour < 12 else "İyi günler" if 12 <= now.hour < 18 else "İyi akşamlar"),
         "total": total, "last_now": last_now, "last_total": sum(v for _h, v, _p in last_ev),
         "split": _platform_split(platforms, today_ev, last_ev, now_hour),
