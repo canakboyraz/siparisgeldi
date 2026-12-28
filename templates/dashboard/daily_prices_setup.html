@@ -1,0 +1,56 @@
+{% extends "dashboard/_layout.html" %}
+{% block title %}Reyonlar · SiparişGeldi{% endblock %}
+{% block panel %}
+{% from "_icons.html" import icon %}
+<div class="page-head"><div><h1>Hangi reyonların fiyatı her gün değişiyor?</h1>
+  <p class="muted" style="margin:0">Günün fiyatları listesinde yalnız bunlar çıkar. En çok {{ limit }} reyon, sonra değiştirebilirsin.</p></div></div>
+<form method="post" class="card" id="dp-cats">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+  <p class="dp-scan" id="dp-scan" role="status">Ürünlerin Trendyol'dan alınıyor…</p>
+  <div class="dp-cat-list" id="dp-cat-list"></div>
+  <div class="inline"><button class="btn btn-primary btn-lg" type="submit" id="dp-cat-save" disabled>Listeyi hazırla</button>
+  {% if chosen %}<a class="btn btn-ghost" href="{{ url_for('prices.index') }}">Vazgeç</a>{% endif %}</div>
+</form>
+<script>
+(function () {
+  var chosen = {{ chosen|map(attribute='id')|list|tojson }}.map(String), found = {}, limit = {{ limit }};
+  var note = document.getElementById("dp-scan"), list = document.getElementById("dp-cat-list"), save = document.getElementById("dp-cat-save");
+  function sync() {
+    var n = list.querySelectorAll("input:checked").length;
+    save.disabled = !n;
+    list.querySelectorAll("input").forEach(function (i) { i.disabled = !i.checked && n >= limit; });
+  }
+  function draw() {
+    var rows = Object.keys(found).map(function (k) { return found[k]; });
+    rows.forEach(function (c) { c.hot = chosen.length ? chosen.indexOf(String(c.id)) > -1 : /meyve|sebze|yesillik|manav/.test(window.trFold(c.name)); });
+    rows.sort(function (a, b) { return (b.hot - a.hot) || a.name.localeCompare(b.name, "tr"); });
+    list.textContent = "";
+    var left = limit;
+    rows.forEach(function (c) {
+      var l = document.createElement("label"), i = document.createElement("input"), b = document.createElement("span"), s = document.createElement("small");
+      i.type = "checkbox"; i.name = "category"; i.value = c.id + "|" + c.name; i.checked = c.hot && left-- > 0;
+      b.textContent = c.name; s.textContent = c.count + " ürün"; l.append(i, b, s); list.appendChild(l);
+    });
+    sync();
+  }
+  async function scan() {
+    var page = 0, pages = 1, total = 0;
+    try {
+      while (page < pages && page < 80) {
+        var r = await fetch("{{ url_for('prices.scan') }}?page=" + page, {headers: {Accept: "application/json"}}), d = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(d.error || "Trendyol'a ulaşılamadı.");
+        pages = d.pages; total = d.total;
+        d.categories.forEach(function (c) { (found[c.id] = found[c.id] || {id: c.id, name: c.name, count: 0}).count += c.count; });
+        page += 1; note.textContent = "Ürünlerin Trendyol'dan alınıyor… " + Math.min(page * 100, total) + " / " + total;
+      }
+      draw();
+      note.textContent = total ? total + " ürün bulundu. Fiyatı sık değişen reyonları işaretle." : "Bu şubede henüz ürün yok. Trendyol panelinden ürün ekledikten sonra tekrar gel.";
+    } catch (e) {
+      draw(); note.classList.add("is-error");
+      note.textContent = (/fetch|network|load/i.test(e.message) ? "Bağlantı yok." : e.message) + " Sayfayı yenileyip tekrar dene.";
+    }
+  }
+  list.addEventListener("change", sync); scan();
+})();
+</script>
+{% endblock %}

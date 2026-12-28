@@ -18,6 +18,7 @@
       <a href="{{ url_for('dashboard.index') }}" class="{{ 'active' if request.endpoint=='dashboard.index' }}">{{ icon('home') }}<span>Panel</span></a>
       <a href="{{ url_for('dashboard.active_orders') }}" class="{{ 'active' if request.endpoint=='dashboard.active_orders' }}">{{ icon('bolt') }}<span>Aktif siparişler</span></a>
       <a href="{{ url_for('dashboard.orders') }}" class="{{ 'active' if request.endpoint=='dashboard.orders' }}">{{ icon('list') }}<span>Tüm siparişler</span></a>
+      {% if market_active %}<a href="{{ url_for('prices.index') }}" class="{{ 'active' if request.blueprint=='prices' }}">{{ icon('edit') }}<span>Günün fiyatları</span></a>{% endif %}
       <details class="nav-group" {{ 'open' if request.endpoint in cost_endpoints }}>
         <summary class="{{ 'active' if request.endpoint in cost_endpoints }}">{{ icon('trend') }}<span>Kâr ve maliyet</span></summary>
         <div class="nav-sub">

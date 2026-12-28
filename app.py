@@ -331,6 +331,8 @@ def create_app(config_class=Config, start_scheduler=None):
     app.register_blueprint(paytr_bp, url_prefix="/payment/paytr")
     from routes.referral import referral_bp
     app.register_blueprint(referral_bp)
+    from routes.prices import prices_bp
+    app.register_blueprint(prices_bp, url_prefix="/panel/gunluk-fiyatlar")
     app.register_blueprint(loyalty_public_bp)
     app.register_blueprint(loyalty_bp, url_prefix="/panel/sadakat")
     from routes.wallet import wallet_bp
@@ -373,6 +375,7 @@ def create_app(config_class=Config, start_scheduler=None):
     DEMO_ALLOWED_POST = {
         "auth.logout", "dashboard.product_costs", "dashboard.product_cost_entry",
         "dashboard.monthly_expenses", "dashboard.delete_monthly_expense",
+        "prices.index",      # demo hesapta market bağlı olmadığı için yalnız örnek ekran çalışır, platforma bir şey gitmez
     }
     DEMO_ACCEPT_ENDPOINTS = {"dashboard.update_trendyolgo_order", "dashboard.update_migros_order"}
 
@@ -410,7 +413,7 @@ def create_app(config_class=Config, start_scheduler=None):
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         # Panel sayfaları kişiye özel ve canlı: tarayıcı (özellikle mobil) eski kopyayı göstermesin.
         if request.blueprint in ("dashboard", "adisyo", "loyalty", "loyalty_public", "stock", "stock_public",
-                                 "menu", "menu_public") \
+                                 "menu", "menu_public", "prices") \
                 and response.mimetype == "text/html":
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -425,12 +428,18 @@ def create_app(config_class=Config, start_scheduler=None):
         dashboard_latest_order_id = None  # bilinmiyorsa sipariş uyarısı geçmişi göstermez
         loyalty_active = False
         menu_active = False
-        if current_user.is_authenticated and request.blueprint in ("dashboard", "adisyo", "loyalty", "stock", "menu"):
+        market_active = False
+        if current_user.is_authenticated and request.blueprint in ("dashboard", "adisyo", "loyalty", "stock", "menu", "prices",
+                                                                   "referral", "branches"):
+            from models import Integration
+            market_active = db.session.query(Integration.id).filter_by(
+                user_id=current_user.id, platform="trendyolgo_market", is_active=True).first() is not None
+        if current_user.is_authenticated and request.blueprint in ("dashboard", "adisyo", "loyalty", "stock", "menu", "prices"):
             from models import LoyaltyProgram, MenuTable
             loyalty_active = db.session.query(LoyaltyProgram.id).filter_by(
                 user_id=current_user.id, is_active=True).first() is not None
             menu_active = db.session.query(MenuTable.id).filter_by(user_id=current_user.id).first() is not None
-        if current_user.is_authenticated and request.blueprint in ("dashboard", "adisyo", "loyalty", "stock", "menu", "branches", "admin"):
+        if current_user.is_authenticated and request.blueprint in ("dashboard", "adisyo", "loyalty", "stock", "menu", "branches", "admin", "prices"):
             from sqlalchemy import func
             from models import Order
             dashboard_latest_order_id = (
@@ -443,6 +452,7 @@ def create_app(config_class=Config, start_scheduler=None):
             "now": datetime.utcnow,
             "loyalty_active": loyalty_active,
             "menu_active": menu_active,
+            "market_active": market_active,
             "status_label": utils.status_label,
             "status_color": utils.status_color,
             "platform_label": utils.platform_label,

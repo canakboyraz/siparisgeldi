@@ -462,6 +462,31 @@ class Referral(db.Model):
     invited_days = db.Column(db.Integer, default=0)
 
 
+class MarketPriceSetting(db.Model):
+    """Marketin her gün fiyatını değiştirdiği reyonlar: [{"id": 12, "name": "Meyve"}] (yabancı anahtar yok)."""
+    __tablename__ = "market_price_settings"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, unique=True, nullable=False, index=True)
+    categories = db.Column(db.Text, default="[]")
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class MarketPriceLog(db.Model):
+    """Platforma gönderilen her fiyat ve aç/kapat işlemi; sonuç platformdan sonradan öğrenilir."""
+    __tablename__ = "market_price_logs"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False, index=True)
+    barcode = db.Column(db.String(60), nullable=False)
+    title = db.Column(db.String(200))
+    kind = db.Column(db.String(10), default="price")      # price | on | off
+    old_price = db.Column(db.Float)
+    new_price = db.Column(db.Float)
+    batch_id = db.Column(db.String(120), index=True)
+    status = db.Column(db.String(10), default="sent")     # sent | ok | failed
+    reason = db.Column(db.String(300))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+
 class AppState(db.Model):
     """Basit anahtar-değer durum saklama (ör. Telegram getUpdates offset)."""
     __tablename__ = "app_state"
