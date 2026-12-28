@@ -3,7 +3,7 @@
 {% from "_icons.html" import icon %}
 <div class="layout">
   {% set platform_endpoints = ['dashboard.trendyolgo_setup', 'dashboard.trendyolgo_market_setup', 'dashboard.migros_setup', 'dashboard.yemeksepeti_setup', 'adisyo.setup'] %}
-  {% set menu_mgmt_endpoints = ['dashboard.product_availability', 'dashboard.platform_matching', 'dashboard.price_compare', 'dashboard.reviews_page'] %}
+  {% set menu_mgmt_endpoints = ['prices.index', 'prices.choose', 'dashboard.product_availability', 'dashboard.platform_matching', 'dashboard.price_compare', 'dashboard.reviews_page'] %}
   {% set ecommerce_endpoints = ['dashboard.trendyol_marketplace_setup', 'dashboard.hepsiburada_setup'] %}
   {% set contact_endpoints = ['dashboard.connect_telegram', 'dashboard.reset_telegram', 'dashboard.connect_whatsapp'] %}
   {% set cost_endpoints = ['dashboard.profit_card', 'dashboard.product_costs', 'dashboard.product_cost_entry', 'dashboard.monthly_expenses', 'dashboard.reports', 'dashboard.analytics', 'dashboard.menu_analysis', 'dashboard.product_aliases', 'branches.index'] %}
@@ -18,7 +18,6 @@
       <a href="{{ url_for('dashboard.index') }}" class="{{ 'active' if request.endpoint=='dashboard.index' }}">{{ icon('home') }}<span>Panel</span></a>
       <a href="{{ url_for('dashboard.active_orders') }}" class="{{ 'active' if request.endpoint=='dashboard.active_orders' }}">{{ icon('bolt') }}<span>Aktif siparişler</span></a>
       <a href="{{ url_for('dashboard.orders') }}" class="{{ 'active' if request.endpoint=='dashboard.orders' }}">{{ icon('list') }}<span>Tüm siparişler</span></a>
-      {% if market_active %}<a href="{{ url_for('prices.index') }}" class="{{ 'active' if request.blueprint=='prices' }}">{{ icon('edit') }}<span>Günün fiyatları</span></a>{% endif %}
       <details class="nav-group" {{ 'open' if request.endpoint in cost_endpoints }}>
         <summary class="{{ 'active' if request.endpoint in cost_endpoints }}">{{ icon('trend') }}<span>Kâr ve maliyet</span></summary>
         <div class="nav-sub">
@@ -46,6 +45,7 @@
       <details class="nav-group" {{ 'open' if request.endpoint in menu_mgmt_endpoints }}>
         <summary class="{{ 'active' if request.endpoint in menu_mgmt_endpoints }}">{{ icon('grid') }}<span>Menü yönetimi</span></summary>
         <div class="nav-sub">
+          <a href="{{ url_for('prices.index') }}" class="{{ 'active' if request.blueprint=='prices' }}">Günün fiyatları</a>
           <a href="{{ url_for('dashboard.product_availability') }}" class="{{ 'active' if request.endpoint=='dashboard.product_availability' }}">Ürün aç/kapat</a>
           <a href="{{ url_for('dashboard.platform_matching') }}" class="{{ 'active' if request.endpoint=='dashboard.platform_matching' }}">Platform eşleştirme</a>
           <a href="{{ url_for('dashboard.price_compare') }}" class="{{ 'active' if request.endpoint=='dashboard.price_compare' }}">Fiyat karşılaştırma</a>

@@ -1,4 +1,5 @@
 """Günün fiyatları: doğru istek gövdesi, riskli fiyat onayı, sonuç takibi, hesaplar arası sınır."""
+import json
 import re
 import unittest
 from datetime import datetime, timedelta
@@ -12,7 +13,7 @@ import daily_prices as dp
 from app import create_app
 from extensions import db
 from integrations import trendyolgo as tgo
-from models import Integration, MarketPriceLog, User
+from models import Integration, MarketPriceItem, MarketPriceLog, User
 
 
 class TestConfig:
@@ -47,8 +48,10 @@ class FakeTrendyol:
             data = self.batch
         elif method == "GET":
             cat = re.search(r"categoryIds=(\d+)", url)
-            rows = [i for i in self.items if not cat or i["category"]["id"] == int(cat[1])]
-            data = {"content": rows, "totalPages": 1, "totalElements": len(rows)}
+            code = re.search(r"barcode=(\w+)", url)
+            rows = [i for i in self.items if (not cat or i["category"]["id"] == int(cat[1])) and (not code or i["barcode"] == code[1])]
+            page = int(re.search(r"page=(\d+)", url)[1])
+            data = {"content": rows[page * 100:page * 100 + 100], "totalPages": -(-len(rows) // 100), "totalElements": len(rows)}
         else:
             data = {"batchRequestId": "b-1"}
         r.json = lambda: data
@@ -82,14 +85,14 @@ class DailyPriceTest(unittest.TestCase):
         db.session.commit()
         return u.id
 
-    def connect(self, user_id=None, store="164", categories=("7|Sebze", "8|Meyve")):
+    def connect(self, user_id=None, store="164", items=(("D1", 7), ("M1", 7), ("U1", 8))):
         intg = Integration(user_id=user_id or self.user, platform="trendyolgo_market", is_active=True,
                            tgo_supplier_id="99", tgo_store_id=store)
         intg.tgo_api_key, intg.tgo_api_secret = "k", "s"
         db.session.add(intg)
         db.session.commit()
-        if categories:
-            dp.save_categories(user_id or self.user, categories)
+        if items:
+            dp.save_choice(user_id or self.user, [{"barcode": b, "title": b, "category_id": c} for b, c in items])
 
     def client(self, user_id=None):
         g.pop("_login_user", None)
@@ -105,13 +108,12 @@ class DailyPriceTest(unittest.TestCase):
     def test_start_states(self):
         c = self.client()
         self.assertIn("Önce Trendyol Go Market", c.get("/panel/gunluk-fiyatlar/").text)
-        self.assertNotIn("Günün fiyatları</span>", c.get("/panel/").text)
-        self.connect(store="", categories=())
+        self.assertIn(">Günün fiyatları</a>", c.get("/panel/").text)       # Menü yönetimi altında
+        self.connect(store="", items=())
         self.assertIn("Şube numarası eksik", c.get("/panel/gunluk-fiyatlar/").text)
         Integration.query.first().tgo_store_id = "164"
         db.session.commit()
-        self.assertIn("/reyonlar", c.get("/panel/gunluk-fiyatlar/").headers["Location"])
-        self.assertIn("Günün fiyatları</span>", c.get("/panel/").text)
+        self.assertIn("/urunler", c.get("/panel/gunluk-fiyatlar/").headers["Location"])
 
     def test_sample_never_calls_trendyol(self):
         c = self.client()
@@ -120,16 +122,48 @@ class DailyPriceTest(unittest.TestCase):
         self.assertEqual(self.api.calls, [])
         self.assertEqual(MarketPriceLog.query.count(), 0)
 
-    def test_scan_and_choose_categories(self):
-        self.connect(categories=())
+    def test_choose_products(self):
+        self.connect(items=())
         c = self.client()
-        data = c.get("/panel/gunluk-fiyatlar/tara?page=0").json
-        self.assertEqual({(x["name"], x["count"]) for x in data["categories"]}, {("Sebze", 2), ("Meyve", 1)})
-        c.post("/panel/gunluk-fiyatlar/reyonlar", data={"_csrf_token": "t", "category": ["8|Meyve", "kötü", "8|Meyve"]})
-        self.assertEqual(dp.categories(self.user), [{"id": 8, "name": "Meyve"}])
+        rows = c.get("/panel/gunluk-fiyatlar/tara?page=0").json["rows"]
+        self.assertEqual([(p["barcode"], p["category"]) for p in rows], [("D1", "Sebze"), ("M1", "Sebze"), ("U1", "Meyve")])
+
+        def save(items):
+            return c.post("/panel/gunluk-fiyatlar/urunler", data={"_csrf_token": "t", "items": json.dumps(items)})
+        self.assertIn("en az bir ürün", save([]).text)
+        self.assertEqual(save([{"barcode": "U1", "title": "Muz", "category_id": 8}, {"barcode": "U1"}, "kötü", {"barcode": ""}]).status_code, 302)
         page = c.get("/panel/gunluk-fiyatlar/").text
         self.assertIn("Muz", page)
         self.assertNotIn("Domates", page)
+        save([{"barcode": "D1", "title": "Domates", "category_id": 7}, {"barcode": "U1", "title": "Muz", "category_id": 8}])
+        self.assertEqual([i.barcode for i in dp.chosen(self.user)], ["U1", "D1"])
+        self.assertIn('var picked = new Set(["U1", "D1"])', c.get("/panel/gunluk-fiyatlar/urunler").text)
+        self.assertEqual(len(dp.parse_choice(json.dumps([{"barcode": str(i)} for i in range(400)]))), dp.MAX_ITEMS)
+        self.assertEqual(dp.parse_choice("{bozuk"), [])
+
+    def test_choice_is_private_to_the_account(self):
+        self.connect()
+        other = self.make("baska@x.com")
+        self.connect(other, items=(("U1", 8),))
+        self.assertEqual(len(dp.chosen(self.user)), 3)
+        self.assertNotIn("Domates", self.client(other).get("/panel/gunluk-fiyatlar/").text)
+
+    def test_large_category_is_read_by_page_and_missing_items_are_reported(self):
+        self.api.items = [item(f"S{i}", f"Ürün {i}", 10) for i in range(250)]
+        self.connect(items=[(f"S{i}", 7) for i in (1, 5, 120, 130, 240)] + [("SILINDI", 7)])
+        page = self.client().get("/panel/gunluk-fiyatlar/").text
+        self.assertEqual(page.count('class="dp-row'), 5)
+        self.assertIn("1 ürün şu an Trendyol'dan alınamadı: SILINDI", page)
+        self.assertLessEqual(len(self.api.calls), 5)
+
+    def test_sample_choice_is_kept_in_the_session(self):
+        c = self.client()
+        self.assertEqual(len(c.get("/panel/gunluk-fiyatlar/tara?ornek=1").json["rows"]), len(dp.SAMPLE))
+        c.post("/panel/gunluk-fiyatlar/urunler", data={"_csrf_token": "t", "ornek": "1", "items": json.dumps([{"barcode": "3004"}])})
+        page = c.get("/panel/gunluk-fiyatlar/?ornek=1").text
+        self.assertIn("Süt, 1 L", page)
+        self.assertNotIn("Domates", page)
+        self.assertEqual((self.api.calls, MarketPriceItem.query.count()), ([], 0))
 
     def test_sends_only_changed_prices(self):
         self.connect()

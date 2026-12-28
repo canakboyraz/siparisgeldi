@@ -1,15 +1,15 @@
-"""Günün fiyatları: marketin seçtiği reyonlardaki ürünlerin fiyatını tek ekrandan Trendyol Go Market'e gönderme."""
+"""Günün fiyatları: marketin seçtiği ürünlerin fiyatını tek ekrandan Trendyol Go Market'e gönderme."""
 import json
 from datetime import datetime, timedelta
 
 from extensions import db
 from integrations import trendyolgo as tgo
-from models import Integration, MarketPriceLog, MarketPriceSetting
+from models import Integration, MarketPriceItem, MarketPriceLog
 from utils import parse_amount
 
 PLATFORM = "trendyolgo_market"
-MAX_CATEGORIES = 12
-MAX_PAGES_PER_CATEGORY = 3
+MAX_ITEMS = 150                # listeye seçilebilecek ürün
+MAX_REQUESTS = 25              # bir liste açılışında Trendyol'a en çok istek (sunucu uzun süre meşgul kalmasın)
 MAX_PRICE = 100_000
 RISKY_CHANGE = 0.40            # %40'tan büyük değişiklik onay ister (45 yerine 4,5 yazılması gibi)
 OVERLAY = timedelta(minutes=30)   # Trendyol listesi güncellenene kadar gönderdiğimiz değer gösterilir
@@ -18,7 +18,10 @@ SAMPLE = [("1001", "Domates (kg)", 45, True, "Sebze"), ("1002", "Salatalık (kg)
           ("1003", "Biber, çarliston (kg)", 60, True, "Sebze"), ("1004", "Patates (kg)", 24.9, True, "Sebze"),
           ("1005", "Marul (adet)", 35, False, "Sebze"), ("2001", "Muz, yerli (kg)", 79.9, True, "Meyve"),
           ("2002", "Elma, starking (kg)", 42, True, "Meyve"), ("2003", "Mandalina (kg)", 34.9, True, "Meyve"),
-          ("2004", "Portakal (kg)", 32, True, "Meyve")]
+          ("2004", "Portakal (kg)", 32, True, "Meyve"), ("3001", "Makarna, burgu 500 g", 28, True, "Temel gıda"),
+          ("3002", "Pirinç, baldo 1 kg", 95, True, "Temel gıda"), ("3003", "Yumurta, 15'li", 110, True, "Kahvaltılık"),
+          ("3004", "Süt, 1 L", 52, True, "Kahvaltılık")]
+SAMPLE_CHOSEN = [row[0] for row in SAMPLE if row[4] in ("Sebze", "Meyve")]
 
 
 def integration(user_id):
@@ -34,43 +37,55 @@ def _auth(intg):
     return intg.tgo_supplier_id, intg.tgo_store_id, intg.tgo_api_key, intg.tgo_api_secret
 
 
-# ── Reyonlar ──────────────────────────────────────────────────────────────
+# ── Ürün seçimi ───────────────────────────────────────────────────────────
 
-def categories(user_id) -> list:
-    row = MarketPriceSetting.query.filter_by(user_id=user_id).first()
+def chosen(user_id) -> list:
+    return MarketPriceItem.query.filter_by(user_id=user_id).order_by(MarketPriceItem.id).all()
+
+
+def parse_choice(raw) -> list:
+    """Seçim ekranından gelen JSON: [{barcode, title, category_id}]; tekrarlar atılır, en çok MAX_ITEMS ürün."""
     try:
-        return json.loads(row.categories or "[]") if row else []
+        data = json.loads(raw or "[]")
     except ValueError:
         return []
+    out = {}
+    for item in data if isinstance(data, list) else []:
+        barcode = str(item.get("barcode") or "").strip() if isinstance(item, dict) else ""
+        if not barcode or len(barcode) > 60:
+            continue
+        cid = str(item.get("category_id") or "")
+        out.setdefault(barcode, {"barcode": barcode, "title": str(item.get("title") or barcode).strip()[:200],
+                                 "category_id": int(cid) if cid.isdigit() and len(cid) < 10 else None})
+    return list(out.values())[:MAX_ITEMS]
 
 
-def save_categories(user_id, raw_values) -> list:
-    """Formdan gelen "12|Meyve" değerleri; en çok MAX_CATEGORIES reyon."""
-    chosen = {}
-    for value in raw_values:
-        cid, _, name = str(value).partition("|")
-        if cid.isdigit() and name.strip():
-            chosen.setdefault(cid, {"id": int(cid), "name": name.strip()[:80]})
-    chosen = list(chosen.values())[:MAX_CATEGORIES]
-    if chosen:
-        row = MarketPriceSetting.query.filter_by(user_id=user_id).first()
-        if not row:
-            row = MarketPriceSetting(user_id=user_id)
-            db.session.add(row)
-        row.categories = json.dumps(chosen, ensure_ascii=False)
-        db.session.commit()
-    return chosen
+def save_choice(user_id, items) -> int:
+    """Listeyi seçilen ürünlerle değiştirir."""
+    wanted = {i["barcode"]: i for i in items}
+    for row in chosen(user_id):
+        new = wanted.pop(row.barcode, None)
+        if new:
+            row.title, row.category_id = new["title"], new["category_id"]
+        else:
+            db.session.delete(row)
+    for item in wanted.values():
+        db.session.add(MarketPriceItem(user_id=user_id, **item))
+    db.session.commit()
+    return len(items)
 
 
 def scan_page(intg, page: int) -> dict:
-    """Reyon seçimi için tek sayfa tarar (tarayıcı sayfa sayfa ister; sunucu uzun süre meşgul kalmaz)."""
+    """Seçim ekranı için tek sayfa ürün (tarayıcı sayfa sayfa ister; sunucu uzun süre meşgul kalmaz)."""
     data = tgo.get_grocery_page(*_auth(intg), page=page)
-    found = {}
-    for p in data["rows"]:
-        if p["category_id"] is not None:
-            row = found.setdefault(str(p["category_id"]), {"id": p["category_id"], "name": p["category"], "count": 0})
-            row["count"] += 1
-    return {"categories": list(found.values()), "pages": data["pages"], "total": data["total"]}
+    return {"rows": [{k: p[k] for k in ("barcode", "title", "price", "on", "image", "category", "category_id")}
+                     for p in data["rows"]], "pages": data["pages"], "total": data["total"]}
+
+
+def scan_sample() -> dict:
+    rows = [{"barcode": b, "title": t, "price": p, "on": on, "image": None, "category": c, "category_id": None}
+            for b, t, p, on, c in SAMPLE]
+    return {"rows": rows, "pages": 1, "total": len(rows)}
 
 
 # ── Ürün listesi ──────────────────────────────────────────────────────────
@@ -87,18 +102,37 @@ def _latest_logs(user_id, barcodes):
     return prices, sales
 
 
-def products(user_id, intg) -> list:
-    """Seçili reyonların ürünleri, reyon ve ada göre sıralı."""
-    rows = {}
-    for cat in categories(user_id):
-        page = 0
-        while page < MAX_PAGES_PER_CATEGORY:
-            data = tgo.get_grocery_page(*_auth(intg), page=page, category_id=cat["id"])
+def _fetch(intg, items) -> dict:
+    """Seçili ürünlerin güncel hâli: {barkod: ürün}.
+
+    Trendyol tek istekte yalnız bir barkod sorgulatıyor; aynı reyondan çok ürün seçilmişse reyon sayfa sayfa
+    okunur, az ürün seçilmişse barkodla sorulur."""
+    found, budget = {}, MAX_REQUESTS
+    groups = {}
+    for item in items:
+        groups.setdefault(item.category_id, []).append(item.barcode)
+    for category_id, barcodes in sorted(groups.items(), key=lambda g: -len(g[1])):
+        missing, page, pages = set(barcodes), 0, 1
+        while category_id and len(missing) > 3 and page < pages and budget > 0:
+            data = tgo.get_grocery_page(*_auth(intg), page=page, category_id=category_id)
+            budget, page, pages = budget - 1, page + 1, data["pages"]
             for p in data["rows"]:
-                rows.setdefault(p["barcode"], p)
-            page += 1
-            if page >= data["pages"]:
+                if p["barcode"] in missing:
+                    found[p["barcode"]] = p
+                    missing.discard(p["barcode"])
+        for barcode in sorted(missing):
+            if budget <= 0:
                 break
+            data = tgo.get_grocery_page(*_auth(intg), barcode=barcode)
+            budget -= 1
+            found.update({p["barcode"]: p for p in data["rows"] if p["barcode"] == barcode})
+    return found
+
+
+def products(user_id, intg) -> tuple:
+    """(listedeki ürünler, Trendyol'da bulunamayanların adları)"""
+    items = chosen(user_id)
+    rows = _fetch(intg, items)
     prices, sales = _latest_logs(user_id, list(rows))
     now = datetime.utcnow()
     for p in rows.values():
@@ -109,12 +143,13 @@ def products(user_id, intg) -> list:
         sale = sales.get(p["barcode"])
         if sale and now - sale.created_at < OVERLAY and p["on"] != (sale.kind == "on"):
             p["on"], p["pending"] = sale.kind == "on", True
-    return sorted(rows.values(), key=lambda p: (p["category"].casefold(), p["title"].casefold()))
+    return (sorted(rows.values(), key=lambda p: (p["category"].casefold(), p["title"].casefold())),
+            [i.title for i in items if i.barcode not in rows])
 
 
-def sample_products() -> list:
-    return [{"barcode": b, "title": t, "price": p, "on": on, "category": c, "category_id": 1, "image": None,
-             "quantity": 10, "pending": False, "last": None} for b, t, p, on, c in SAMPLE]
+def sample_products(barcodes=None) -> list:
+    keep = SAMPLE_CHOSEN if barcodes is None else barcodes
+    return [{**p, "quantity": 10, "pending": False, "last": None} for p in scan_sample()["rows"] if p["barcode"] in keep]
 
 
 # ── Değişiklikler ─────────────────────────────────────────────────────────

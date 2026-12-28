@@ -1,0 +1,106 @@
+{% extends "dashboard/_layout.html" %}
+{% block title %}Günlük fiyat listesi · SiparişGeldi{% endblock %}
+{% block panel %}
+{% from "_icons.html" import icon %}
+<div class="page-head"><div><h1>Hangi ürünlerin fiyatı her gün değişiyor?</h1>
+  <p class="muted" style="margin:0">Günün fiyatları listesinde yalnız seçtiklerin çıkar. İstediğin zaman ekleyip çıkarabilirsin.</p></div></div>
+{% if sample %}<div class="flash info">Bu bir örnek ekran, ürünler gerçek değil.</div>{% endif %}
+<p class="dp-scan" id="dp-scan" role="status">Ürünlerin Trendyol'dan alınıyor…</p>
+<div id="dp-pick" hidden>
+  <div class="dp-pick-tools"><input type="search" class="dp-search" id="dp-q" placeholder="Ürün ara (ör. domates)" aria-label="Ürün ara">
+    <label><input type="checkbox" id="dp-only"> Yalnız seçtiklerim</label></div>
+  <div id="dp-groups"></div>
+  <p class="muted" id="dp-none" hidden>Uyan ürün yok.</p>
+</div>
+<form method="post" class="dp-bar" id="dp-bar">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="items" id="dp-items">
+  {% if sample %}<input type="hidden" name="ornek" value="1">{% endif %}
+  <span><b id="dp-n">0</b> ürün seçildi</span><button class="btn" type="submit" id="dp-save">Listeyi kaydet</button>
+</form>
+<script>
+(function () {
+  var picked = new Set({{ picked|tojson }}), limit = {{ limit }}, all = [], groups = {}, boxes = [];
+  var $ = function (id) { return document.getElementById(id); }, note = $("dp-scan");
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function money(v) { return v ? v.toLocaleString("tr-TR", {minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2}) + " TL" : "Fiyat yok"; }
+  function sync() {
+    var full = picked.size >= limit;
+    boxes.forEach(function (b) { b.disabled = full && !b.checked; });
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k], n = g.items.filter(function (p) { return picked.has(p.barcode); }).length;
+      g.count.textContent = n ? n + " / " + g.items.length + " seçili" : g.items.length + " ürün";
+      g.all.textContent = n === g.items.length ? "Hiçbirini seçme" : "Hepsini seç";
+    });
+    $("dp-n").textContent = picked.size; $("dp-save").disabled = !picked.size;
+    $("dp-bar").classList.add("is-on");
+    note.textContent = full ? "En çok " + limit + " ürün seçebilirsin." : all.length + " ürün bulundu.";
+  }
+  function filter() {
+    var t = window.trFold($("dp-q").value), only = $("dp-only").checked, any = false;
+    Object.keys(groups).forEach(function (k) {
+      var g = groups[k], shown = 0;
+      g.items.forEach(function (p) {
+        p.row.hidden = (t && p.key.indexOf(t) < 0) || (only && !picked.has(p.barcode));
+        if (!p.row.hidden) shown += 1;
+      });
+      g.box.hidden = !shown; any = any || !!shown;
+      if (t || only) g.box.open = true;
+    });
+    $("dp-none").hidden = any;
+  }
+  function draw() {
+    all.forEach(function (p) { p.key = window.trFold(p.title); (groups[p.category] = groups[p.category] || {items: []}).items.push(p); });
+    var hot = function (n) { return /meyve|sebze|yesillik|manav/.test(window.trFold(n)); };
+    var names = Object.keys(groups).sort(function (a, b) { return (hot(b) - hot(a)) || a.localeCompare(b, "tr"); });
+    names.forEach(function (name) {
+      var g = groups[name], head = el("summary");
+      g.items.sort(function (a, b) { return a.title.localeCompare(b.title, "tr"); });
+      g.box = el("details", "card dp-pgroup"); g.count = el("small"); g.all = el("button", "btn btn-ghost btn-sm"); g.all.type = "button";
+      g.box.open = names.length < 4 || hot(name) || g.items.some(function (p) { return picked.has(p.barcode); });
+      head.append(el("strong", "", name), g.count); g.box.appendChild(head); g.box.appendChild(g.all);
+      var ul = el("div", "dp-plist"); g.box.appendChild(ul);
+      g.items.forEach(function (p) {
+        var l = el("label", p.on ? "" : "is-off"), i = el("input"), t = el("span", "", p.title);
+        i.type = "checkbox"; i.checked = picked.has(p.barcode); p.input = i; p.row = l; boxes.push(i);
+        i.addEventListener("change", function () { i.checked ? picked.add(p.barcode) : picked.delete(p.barcode); sync(); });
+        l.append(i, t, el("small", "", money(p.price) + (p.on ? "" : " · kapalı"))); ul.appendChild(l);
+      });
+      g.all.addEventListener("click", function () {
+        var on = !g.items.every(function (p) { return picked.has(p.barcode); });
+        g.items.forEach(function (p) {
+          if (on && picked.size >= limit && !picked.has(p.barcode)) return;
+          p.input.checked = on; on ? picked.add(p.barcode) : picked.delete(p.barcode);
+        });
+        sync();
+      });
+      $("dp-groups").appendChild(g.box);
+    });
+    var known = new Set(all.map(function (p) { return p.barcode; }));
+    picked.forEach(function (b) { if (!known.has(b)) picked.delete(b); });
+    $("dp-pick").hidden = false; sync();
+  }
+  (async function () {
+    var page = 0, pages = 1, seen = new Set(), msg = "";
+    try {
+      while (page < pages && page < 80) {
+        var r = await fetch("{{ url_for('prices.scan', ornek=1 if sample else none) }}" + "{{ '&' if sample else '?' }}page=" + page, {headers: {Accept: "application/json"}});
+        var d = await r.json().catch(function () { return {}; });
+        if (!r.ok) { msg = d.error || "Trendyol'a ulaşılamadı."; break; }
+        pages = d.pages; page += 1;
+        d.rows.forEach(function (p) { if (!seen.has(p.barcode)) { seen.add(p.barcode); all.push(p); } });
+        note.textContent = "Ürünlerin Trendyol'dan alınıyor… " + all.length + " / " + d.total;
+      }
+    } catch (e) { msg = "Bağlantı yok."; }
+    // Yarım listeyle kayıt yapılırsa görünmeyen seçimler silinirdi; hata olursa liste açılmaz
+    if (msg) { note.classList.add("is-error"); note.textContent = msg + " Sayfayı yenileyip tekrar dene."; return; }
+    if (!all.length) { note.textContent = "Bu şubede henüz ürün yok. Trendyol panelinden ürün ekledikten sonra tekrar gel."; return; }
+    draw();
+  })();
+  $("dp-q").addEventListener("input", filter); $("dp-only").addEventListener("change", filter);
+  $("dp-bar").addEventListener("submit", function () {
+    $("dp-items").value = JSON.stringify(all.filter(function (p) { return picked.has(p.barcode); })
+      .map(function (p) { return {barcode: p.barcode, title: p.title, category_id: p.category_id}; }));
+  });
+})();
+</script>
+{% endblock %}

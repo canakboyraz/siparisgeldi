@@ -329,12 +329,14 @@ def _grocery_products_base(supplier_id: str) -> str:
 
 
 def get_grocery_page(supplier_id: str, store_id: str, api_key: str, api_secret: str,
-                     page: int = 0, category_id=None) -> dict:
+                     page: int = 0, category_id=None, barcode: str = None) -> dict:
     """Marketin ürünlerinden bir sayfa: {"rows": [...], "pages": toplam sayfa, "total": ürün sayısı}."""
     from urllib.parse import urlencode
     params = {"listType": "ALL_PRODUCT", "page": int(page), "size": GROCERY_PAGE_SIZE}
     if category_id not in (None, ""):
         params["categoryIds"] = category_id
+    if barcode:
+        params["barcode"] = barcode
     endpoint = f"{_grocery_products_base(supplier_id)}/stores/{store_id}/products?" + urlencode(params)
     data = _request("GET", endpoint, supplier_id, api_key, api_secret) or {}
     rows = []

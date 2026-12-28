@@ -462,13 +462,16 @@ class Referral(db.Model):
     invited_days = db.Column(db.Integer, default=0)
 
 
-class MarketPriceSetting(db.Model):
-    """Marketin her gün fiyatını değiştirdiği reyonlar: [{"id": 12, "name": "Meyve"}] (yabancı anahtar yok)."""
-    __tablename__ = "market_price_settings"
+class MarketPriceItem(db.Model):
+    """Marketin "Günün fiyatları" listesine seçtiği ürün (yabancı anahtar yok)."""
+    __tablename__ = "market_price_items"
+    __table_args__ = (db.UniqueConstraint("user_id", "barcode", name="uq_market_price_item"),)
     id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, unique=True, nullable=False, index=True)
-    categories = db.Column(db.Text, default="[]")
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    user_id = db.Column(db.Integer, nullable=False, index=True)
+    barcode = db.Column(db.String(60), nullable=False)
+    title = db.Column(db.String(200))
+    category_id = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
 class MarketPriceLog(db.Model):

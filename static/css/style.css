@@ -2511,11 +2511,24 @@ body.is-kiosk .ticket-no{font-size:1.45rem}
 .dp-review .is-risky{font-weight:650}
 .dp-review .is-risky i{color:var(--red)}
 .dp-move{font-variant-numeric:tabular-nums}.dp-move s{color:var(--muted);font-weight:400}.dp-move i{font-style:normal;font-size:.86rem}
-.dp-cat-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.5rem;margin:1rem 0 1.2rem}
-.dp-cat-list label{display:flex;align-items:center;gap:.6rem;min-height:48px;padding:.4rem .8rem;border:1px solid var(--line);border-radius:12px;cursor:pointer}
-.dp-cat-list label:has(input:checked){border-color:#1E5B47;background:#F0F8F4}
-.dp-cat-list input{width:20px;height:20px;flex:none}
-.dp-cat-list small{margin-left:auto;color:var(--muted);white-space:nowrap}
+.dp-pick-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1.2rem;margin:.8rem 0}
+.dp-pick-tools .dp-search{margin:0;flex:1 1 260px}
+.dp-pick-tools label{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;cursor:pointer}
+.dp-pgroup{position:relative;margin-bottom:.8rem}
+.dp-pgroup summary{display:flex;align-items:baseline;gap:.7rem;min-height:40px;padding-right:9.5rem;cursor:pointer;list-style:none}
+.dp-pgroup summary::-webkit-details-marker{display:none}
+.dp-pgroup summary strong{font-family:var(--font-display);font-size:1.08rem}
+.dp-pgroup summary small{color:var(--muted)}
+.dp-pgroup>.btn{position:absolute;top:1rem;right:1rem}
+.dp-pgroup:not([open]) summary::after{content:"Aç";margin-left:auto;margin-right:-8rem;font-size:.86rem;font-weight:600;color:#1E5B47}
+.dp-plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.5rem;margin-top:.5rem}
+.dp-plist label{display:flex;align-items:center;gap:.65rem;min-height:50px;padding:.4rem .8rem;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.dp-plist label[hidden]{display:none}
+.dp-plist label:has(input:checked){border-color:#1E5B47;background:#F0F8F4}
+.dp-plist label.is-off span{color:var(--muted)}
+.dp-plist input,.dp-pick-tools input[type=checkbox]{width:20px;height:20px;flex:none}
+.dp-plist span{min-width:0;line-height:1.3}
+.dp-plist small{margin-left:auto;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .dp-scan{margin:0;font-weight:600}.dp-scan.is-error{color:var(--red)}
 @media (max-width:860px){
   .dp-row{grid-template-columns:minmax(0,1fr) 118px;gap:.35rem .8rem}
