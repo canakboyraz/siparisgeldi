@@ -317,6 +317,87 @@ def set_meal_product_status(supplier_id: str, store_id: str, api_key: str, api_s
                     {"status": "ACTIVE" if active else "PASSIVE"})
 
 
+# ── Trendyol Go Market: ürün, fiyat, satışa açma/kapama ─────────────────────
+# Hepsi eşzamansız: istek bir batchRequestId döner, sonuç get_grocery_batch ile öğrenilir (4 saat saklanır).
+
+GROCERY_PAGE_SIZE = 100
+GROCERY_BATCH_LIMIT = 1000
+
+
+def _grocery_products_base(supplier_id: str) -> str:
+    return f"/integrator/product/{SERVICE_GROCERY}/suppliers/{supplier_id}"
+
+
+def get_grocery_page(supplier_id: str, store_id: str, api_key: str, api_secret: str,
+                     page: int = 0, category_id=None) -> dict:
+    """Marketin ürünlerinden bir sayfa: {"rows": [...], "pages": toplam sayfa, "total": ürün sayısı}."""
+    from urllib.parse import urlencode
+    params = {"listType": "ALL_PRODUCT", "page": int(page), "size": GROCERY_PAGE_SIZE}
+    if category_id not in (None, ""):
+        params["categoryIds"] = category_id
+    endpoint = f"{_grocery_products_base(supplier_id)}/stores/{store_id}/products?" + urlencode(params)
+    data = _request("GET", endpoint, supplier_id, api_key, api_secret) or {}
+    rows = []
+    for p in data.get("content") or []:
+        if not isinstance(p, dict) or not p.get("barcode"):
+            continue
+        category = p.get("category") if isinstance(p.get("category"), dict) else {}
+        images = [i.get("url") for i in p.get("images") or [] if isinstance(i, dict)]
+        rows.append({
+            "barcode": str(p["barcode"]),
+            "title": _clean_text(p.get("title")) or str(p["barcode"]),
+            "price": _as_float(p.get("sellingPrice")) or None,      # 0 iken null gelir
+            "quantity": _as_float(p.get("quantity")) or 0,
+            "on": bool(p.get("onSale")),
+            "image": next((u for u in images if str(u or "").startswith("https://")), None),
+            "category_id": category.get("id"),
+            "category": _clean_text(category.get("name")) or "Diğer",
+        })
+    return {"rows": rows, "pages": int(data.get("totalPages") or 0), "total": int(data.get("totalElements") or 0)}
+
+
+def _batch_id(data) -> str:
+    return str((data or {}).get("batchRequestId") or "") if isinstance(data, dict) else ""
+
+
+def update_grocery_prices(supplier_id: str, store_id: str, api_key: str, api_secret: str, prices: dict) -> str:
+    """{barkod: fiyat} gönderir. Stok yazılmaz; 0 fiyat ürünü kapattığı için burada kabul edilmez."""
+    if not prices or len(prices) > GROCERY_BATCH_LIMIT:
+        raise ValueError("Tek seferde 1-1000 ürün gönderilebilir")
+    if any(not (isinstance(v, (int, float)) and v > 0) for v in prices.values()):
+        raise ValueError("Fiyat sıfırdan büyük olmalı")
+    body = {"items": [{"barcode": b, "sellingPrice": round(float(v), 2), "storeId": int(store_id)} for b, v in prices.items()]}
+    return _batch_id(_request("POST", f"{_grocery_products_base(supplier_id)}/products/price-and-inventory",
+                              supplier_id, api_key, api_secret, body))
+
+
+def set_grocery_sale(supplier_id: str, store_id: str, api_key: str, api_secret: str, barcode: str, on: bool) -> str:
+    """Ürünü bu şubede satışa açar ya da "tedarik edilemiyor" nedeniyle kapatır."""
+    item = {"barcode": str(barcode), "storeId": int(store_id)}
+    if not on:
+        item["saleOffReason"] = "UNSUPPLIED"
+    return _batch_id(_request("PUT", f"{_grocery_products_base(supplier_id)}/products/{'sale-on' if on else 'sale-off'}",
+                              supplier_id, api_key, api_secret, {"items": [item]}))
+
+
+def get_grocery_batch(supplier_id: str, api_key: str, api_secret: str, batch_id: str) -> dict:
+    """Toplu işlem sonucu: {"done": bool, "failed_count": n, "items": [{barcode, ok, reason}]}."""
+    from urllib.parse import quote
+    data = _request("GET", f"{_grocery_products_base(supplier_id)}/products/batch-requests/{quote(str(batch_id), safe='')}",
+                    supplier_id, api_key, api_secret) or {}
+    items = []
+    for entry in data.get("items") or []:
+        if not isinstance(entry, dict):
+            continue
+        asked = entry.get("requestItem") if isinstance(entry.get("requestItem"), dict) else {}
+        nested = asked.get("product") if isinstance(asked.get("product"), dict) else {}
+        items.append({"barcode": str(asked.get("barcode") or nested.get("barcode") or ""),
+                      "status": str(entry.get("status") or "").upper(),
+                      "reason": "; ".join(str(r) for r in entry.get("failureReasons") or [])[:300]})
+    return {"done": str(data.get("status") or "").upper() == "COMPLETED",
+            "failed_count": int(data.get("failedItemCount") or 0), "items": items}
+
+
 # ── Mesaj formatlama ────────────────────────────────────────────────────────
 
 def summarize_items(order: dict, max_items: int = 4) -> str:

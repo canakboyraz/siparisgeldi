@@ -2,7 +2,8 @@
 {% set active = 'tgo_market' %}
 {% block title %}Trendyol Go Market · SiparişGeldi{% endblock %}
 {% block panel %}
-<div class="page-head"><h1>Trendyol Go Market bağlantısı</h1></div>
+<div class="page-head"><h1>Trendyol Go Market bağlantısı</h1>
+  <a class="btn {{ 'btn-primary' if intg else 'btn-ghost' }}" href="{{ url_for('prices.index') if intg else url_for('prices.index', ornek=1) }}">{{ 'Günün fiyatlarını gir' if intg else 'Fiyat ekranının örneğini gör' }}</a></div>
 
 <div class="grid-2">
   <div class="card">
@@ -16,9 +17,9 @@
         <input type="text" name="supplier_id" required value="{{ intg.tgo_supplier_id or '' }}" placeholder="123456">
       </div>
       <div class="field">
-        <label>Store ID (Sube ID)</label>
-        <input type="text" name="store_id" value="{{ intg.tgo_store_id or '' if intg else '' }}" placeholder="Market/Sube ID">
-        <p class="hint">Marketi satışa açma/kapatma işlemleri için gereklidir.</p>
+        <label>Store ID (Şube ID)</label>
+        <input type="text" name="store_id" value="{{ intg.tgo_store_id or '' if intg else '' }}" placeholder="Market/Şube ID">
+        <p class="hint">Günlük fiyat ve satışa açma/kapatma için gereklidir. Bilmiyorsan boş bırak; tek şuben varsa biz buluruz.</p>
       </div>
       <div class="field">
         <label>API Key</label>
@@ -40,7 +41,7 @@
       <input type="hidden" name="platform" value="trendyolgo_market">
       <button class="btn btn-ghost" type="submit">Şimdi sipariş kontrol et</button>
     </form>
-    <div class="card-title" style="font-size:.95rem;margin-top:.4rem">Market satis durumu</div>
+    <div class="card-title" style="font-size:.95rem;margin-top:.4rem">Market satış durumu</div>
     <div class="inline" style="margin:.7rem 0 1rem">
       <form method="post" action="{{ url_for('dashboard.update_trendyolgo_store_status') }}">
         <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">

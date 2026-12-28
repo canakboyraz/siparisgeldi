@@ -559,7 +559,7 @@ def _trendyolgo_setup(platform: str, endpoint: str, template: str):
             flash("API anahtarları kayıtlı değil, lütfen giriniz.", "danger")
             return render_template(template, intg=intg)
 
-        ok, msg, _ = tgo.test_connection(supplier_id, test_api_key, test_api_secret, service=service)
+        ok, msg, stores = tgo.test_connection(supplier_id, test_api_key, test_api_secret, service=service)
         if not ok:
             flash(f"API bağlantısı başarısız: {msg}", "danger")
             return render_template(template, intg=intg)
@@ -568,6 +568,12 @@ def _trendyolgo_setup(platform: str, endpoint: str, template: str):
             intg = Integration(user_id=current_user.id, platform=platform)
             db.session.add(intg)
 
+        if platform == TGO_MARKET_PLATFORM:
+            msg = msg.replace("restoran", "market")
+            found = [str(s.get("storeId") or s.get("id")) for s in stores
+                     if isinstance(s, dict) and (s.get("storeId") or s.get("id"))]
+            if not store_id and len(found) == 1:
+                store_id = found[0]       # tek şube varsa kullanıcı numarayı aramasın
         intg.tgo_supplier_id = supplier_id
         intg.tgo_store_id    = store_id
         if api_key:

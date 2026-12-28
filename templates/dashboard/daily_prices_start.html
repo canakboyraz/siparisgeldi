@@ -1,0 +1,22 @@
+{% extends "dashboard/_layout.html" %}
+{% block title %}Günün fiyatları · SiparişGeldi{% endblock %}
+{% block panel %}
+{% from "_icons.html" import icon %}
+<div class="page-head"><h1>Günün fiyatları</h1></div>
+<div class="empty-state">
+  {{ icon('alert' if state == 'error' else 'store', 30) }}
+  {% if state == 'connect' %}
+  <strong>Önce Trendyol Go Market'i bağla</strong>
+  <p>Meyve sebze gibi her gün değişen fiyatları buradan tek listede yazar, hepsini bir kerede Trendyol'a gönderirsin.</p>
+  <p class="inline dp-center"><a class="btn btn-primary" href="{{ url_for('dashboard.trendyolgo_market_setup') }}">Trendyol Go Market'i bağla</a> <a class="btn btn-ghost" href="{{ url_for('prices.index', ornek=1) }}">Örneği gör</a></p>
+  {% elif state == 'store' %}
+  <strong>Şube numarası eksik</strong>
+  <p>Fiyatın hangi şubeye gideceğini bilmemiz için Store ID gerekiyor. Rakamlardan oluşur, Trendyol'daki yetkilinden de öğrenebilirsin.</p>
+  <a class="btn btn-primary" href="{{ url_for('dashboard.trendyolgo_market_setup') }}">Store ID'yi gir</a>
+  {% else %}
+  <strong>Ürünler alınamadı</strong>
+  <p>{{ message }}</p>
+  <a class="btn btn-primary" href="{{ url_for('prices.index') }}">Tekrar dene</a>
+  {% endif %}
+</div>
+{% endblock %}
