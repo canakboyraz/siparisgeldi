@@ -7,7 +7,7 @@
 <div class="page-head">
   <div><h1>Günün fiyatları</h1>
   <p class="muted" style="margin:0">Değişen ürünün yeni fiyatını yaz, boş bıraktıkların aynı kalır.</p></div>
-  {% if not sample %}<a class="btn btn-ghost" href="{{ url_for('prices.setup') }}">Reyonları değiştir</a>{% endif %}
+  <a class="btn btn-ghost" href="{{ url_for('prices.choose', ornek=1 if sample else none) }}">Listedeki ürünleri seç</a>
 </div>
 {% if sample %}<div class="flash info">Bu bir örnek ekran. Trendyol'a hiçbir şey gönderilmez. <a href="{{ url_for('dashboard.trendyolgo_market_setup') }}">Kendi marketini bağla</a></div>{% endif %}
 
@@ -29,8 +29,9 @@
 </form>
 {% endif %}
 
+{% if missing %}<div class="flash warning">{{ missing|length }} ürün şu an Trendyol'dan alınamadı: {{ missing[:5]|join(', ') }}{{ ' ve diğerleri' if missing|length > 5 }}. Trendyol'dan kaldırdıysan listeden de çıkar.</div>{% endif %}
 {% if not count %}
-<div class="empty-state">{{ icon('store', 30) }}<strong>Bu reyonlarda ürün yok</strong><p>Başka bir reyon seçmeyi dene.</p><a class="btn btn-primary" href="{{ url_for('prices.setup') }}">Reyonları değiştir</a></div>
+<div class="empty-state">{{ icon('store', 30) }}<strong>Listedeki ürünler bulunamadı</strong><p>Listeyi yeniden seç.</p><a class="btn btn-primary" href="{{ url_for('prices.choose', ornek=1 if sample else none) }}">Ürünleri seç</a></div>
 {% else %}
 <form method="post" id="dp-form" autocomplete="off" novalidate>
   <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
