@@ -40,10 +40,43 @@ class LoyaltyGameTest(_Base):
         self.assertEqual(self.phone.get(f"/k/{program.token}/oyun").status_code, 302)
         self.assertEqual(self._post(program, "basla").status_code, 409)
 
-    def test_needs_stamp_today(self):
+    def test_scan_opens_game_without_approval(self):
         program, customer = self._ready(approve=False)
+        self.assertEqual(loyalty_game.state(program, customer), "ready")
+        self.assertIn("Bugünkü hakkın hazır", self.phone.get(f"/k/{program.token}/kart").get_data(as_text=True))
+        rounds = self._post(program, "basla").get_json()["rounds"]
+        self._age()
+        self.assertTrue(self._post(program, "bitir", {"holds": self._holds(rounds)}).get_json()["won"])
+        db.session.refresh(customer)
+        self.assertEqual(customer.stamps, 6)
+        loyalty.approve(LoyaltyRequest.query.filter_by(kind="welcome").one())     # sonradan onaylanan damga kaybolmaz
+        self.assertEqual(customer.stamps, 8)
+
+    def test_locked_without_scan_or_when_rejected(self):
+        program, customer = self._ready(approve=False)
+        req = LoyaltyRequest.query.one()
+        loyalty.reject(req)
+        self.assertEqual(loyalty_game.state(program, customer), "locked")
+        req.status, req.created_at = "expired", datetime.utcnow() - timedelta(days=2)
+        db.session.commit()
         self.assertEqual(loyalty_game.state(program, customer), "locked")
         self.assertEqual(self._post(program, "basla").status_code, 409)
+
+    def test_one_play_per_device(self):
+        program, customer = self._ready()
+        self.assertEqual(self._post(program, "basla").status_code, 200)
+        other = LoyaltyCustomer(program_id=program.id, name="Sahte", phone="5329999999")
+        db.session.add(other)
+        db.session.commit()
+        loyalty.request_stamp(program, other, "welcome")
+        from routes.loyalty import card_key
+        with self.app.test_request_context():
+            key = card_key(program, other)
+        self.assertEqual(loyalty_game.state(program, other), "ready")
+        with self.phone.session_transaction() as s:
+            token = s.get("_csrf_token", "")
+        r = self.phone.post(f"/k/{program.token}/oyun/basla?a={key}", json={}, headers={"X-CSRF-Token": token})
+        self.assertEqual(r.status_code, 409)
 
     def test_win_fills_card_once(self):
         program, customer = self._ready()

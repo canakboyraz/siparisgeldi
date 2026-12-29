@@ -315,6 +315,12 @@ def forget(token):
 
 # ── Oyun: "Tam Kıvamında" ────────────────────────────────────────────────────
 
+def _played_on_device(program) -> bool:
+    """Aynı telefonda başka numarayla ikinci hak alınmasın."""
+    import loyalty_game
+    return request.cookies.get(f"sg_oyun_{program.id}") == loyalty_game._today()
+
+
 def _game_customer(program):
     return _customer_from_key(program, request.args.get("a")) or _cookie_customer(program)
 
@@ -329,6 +335,8 @@ def game(token):
     state = loyalty_game.state(program, customer)
     if not program.is_active or state == "off":
         return redirect(_card_url(program, customer))
+    if state == "ready" and _played_on_device(program):
+        state = "played"
     key = card_key(program, customer)
     response = make_response(render_template(
         "loyalty/game.html", program=program, trial=False, state=state, game=loyalty_game.settings(program),
@@ -344,10 +352,13 @@ def game_start(token):
     import loyalty_game
     program = _active_program(token)
     customer = _game_customer(program) or abort(404)
-    play = loyalty_game.start(program, customer) if program.is_active else None
+    play = loyalty_game.start(program, customer) if program.is_active and not _played_on_device(program) else None
     if not play:
         return jsonify({"error": "Bugünkü hakkın bitmiş ya da oyun şu an kapalı."}), 409
-    return jsonify({"rounds": loyalty_game.plan(play.seed, play.difficulty)})
+    response = jsonify({"rounds": loyalty_game.plan(play.seed, play.difficulty)})
+    response.set_cookie(f"sg_oyun_{program.id}", play.day, max_age=86400, httponly=True, samesite="Lax",
+                        secure=bool(current_app.config.get("SESSION_COOKIE_SECURE")))
+    return response
 
 
 @loyalty_public_bp.post("/k/<token>/oyun/bitir")

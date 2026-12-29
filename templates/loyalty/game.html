@@ -29,7 +29,7 @@
     <p class="kv-small" id="kv-err" role="alert">{{ 'Bu bir deneme, damga ve haklar etkilenmez.' if trial else 'Başlatınca bugünkü hakkın kullanılır.' }}</p>
     {% elif state == 'played' %}<p><b>Bugünkü hakkını kullandın.</b> Yeni hakkın bir sonraki gelişinde, yeni günde açılır.</p>
     {% elif state == 'full' %}<p><b>Bu haftanın {{ game.weekly_limit }} ödülü kazanıldı.</b> Oyun pazartesi yeniden açılır.</p>
-    {% else %}<p><b>Oyun, damganı alınca açılır.</b> Kasada kodu okut, onaylanınca buradan oyna.</p>{% endif %}
+    {% else %}<p><b>Oyun, kasadaki kodu okutunca açılır.</b> Geldiğinde okut, hemen oyna.</p>{% endif %}
   </div>
   <a class="kv-back" id="kv-back" href="{{ card_url }}">{{ 'Ayarlara dön' if trial else 'Kartıma dön' }}</a>
 </section>

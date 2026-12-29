@@ -30,7 +30,7 @@
 </section>
 <a class="lc-card lc-game-link" id="lc-game" href="{{ url_for('loyalty_public.game', token=program.token, a=card_key) }}" {{ 'hidden' if state.game not in ('ready', 'locked') }}>
   <span class="lc-game-cup" aria-hidden="true"></span>
-  <span><b>Tam Kıvamında</b><span id="lc-game-text">{{ 'Bugünkü hakkın hazır. Kazanırsan kartın dolar.' if state.game == 'ready' else 'Bugünkü damganı al, oynama hakkın açılsın.' }}</span></span></a>
+  <span><b>Tam Kıvamında</b><span id="lc-game-text">{{ 'Bugünkü hakkın hazır. Kazanırsan kartın dolar.' if state.game == 'ready' else 'Kasadaki kodu okut, oynama hakkın açılsın.' }}</span></span></a>
 {% if wallet_ready %}
 <a class="lc-wallet-btn" id="lc-wallet" href="{{ url_for('loyalty_public.wallet_pass', token=program.token, key=card_key) }}" hidden>
   <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 9h19M15 14.5h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
@@ -166,7 +166,7 @@
   function render(s) {
     var gameBox = document.getElementById("lc-game");
     gameBox.hidden = s.game !== "ready" && s.game !== "locked";
-    document.getElementById("lc-game-text").textContent = s.game === "ready" ? "Bugünkü hakkın hazır. Kazanırsan kartın dolar." : "Bugünkü damganı al, oynama hakkın açılsın.";
+    document.getElementById("lc-game-text").textContent = s.game === "ready" ? "Bugünkü hakkın hazır. Kazanırsan kartın dolar." : "Kasadaki kodu okut, oynama hakkın açılsın.";
     var dots = dotsBox.children;
     for (var i = 0; i < dots.length; i++) {
       var cls = i < s.shown ? "on" : (s.pending && i < s.shown + s.pending_stamps ? "add" : "");
