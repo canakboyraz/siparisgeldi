@@ -115,7 +115,7 @@
 <div class="card" id="oyun" style="margin-top:1rem">
   <div class="section-head"><div class="card-title">Oyun: Tam Kıvamında</div>
     <span class="badge {{ 'green' if game.enabled }}">{{ 'Açık' if game.enabled else 'Kapalı' }}</span></div>
-  <p class="muted" style="margin-top:0">Damgasını alan müşteri günde bir kez oynar. 5 bardağı da tam çizgide durduranın kartı dolar: <b>{{ program.reward }}</b>.</p>
+  <p class="muted" style="margin-top:0">QR okutan müşteri, damga onayını beklemeden günde bir kez oynar. 5 bardağı da tam çizgide durduranın kartı dolar: <b>{{ program.reward }}</b>.</p>
   <form method="post" action="{{ url_for('loyalty.game_settings') }}">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <label class="lc-check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if game.enabled }}> <span>Müşterilere oyunu göster</span></label>

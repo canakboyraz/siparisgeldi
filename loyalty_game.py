@@ -73,7 +73,7 @@ def _todays_play(program, customer):
 
 
 def state(program, customer) -> str:
-    """off (kapalı) | played (bugün oynadı) | full (haftalık ödül bitti) | locked (bugün damga almadı) | ready"""
+    """off (kapalı) | played (bugün oynadı) | full (haftalık ödül bitti) | locked (bugün QR okutmadı) | ready"""
     game = LoyaltyGame.query.filter_by(program_id=program.id, enabled=True).first()
     if not game:
         return "off"
@@ -83,9 +83,16 @@ def state(program, customer) -> str:
         return "full"
     if customer.stamps >= program.stamps_required:
         return "off"                    # kartı zaten dolu: önce ödülünü kullansın
-    if not customer.last_visit_at or customer.last_visit_at < _day_start():
-        return "locked"
-    return "ready"
+    return "ready" if _scanned_today(customer) else "locked"
+
+
+def _scanned_today(customer) -> bool:
+    """Bugün QR okuttu mu? Damganın onaylanması beklenmez; kasada reddedilen istek sayılmaz."""
+    start_of_day = _day_start()
+    if customer.last_visit_at and customer.last_visit_at >= start_of_day:
+        return True
+    return LoyaltyRequest.query.filter(LoyaltyRequest.customer_id == customer.id, LoyaltyRequest.kind.in_(("welcome", "visit")),
+                                       LoyaltyRequest.status != "rejected", LoyaltyRequest.created_at >= start_of_day).first() is not None
 
 
 # ── Oyun ──────────────────────────────────────────────────────────────────
