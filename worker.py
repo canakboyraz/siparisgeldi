@@ -1172,6 +1172,10 @@ def start_scheduler(app):
     import loyalty_notify
     scheduler.add_job(loyalty_notify.send_reminders, "cron", hour=12, minute=40,
                       args=[app], id="loyalty_reminders", replace_existing=True)
+    # Mevsimi biten Cüzdan kart teması klasiğe döner (her gece 00:20)
+    import wallet_theme
+    scheduler.add_job(wallet_theme.expire, "cron", hour=0, minute=20,
+                      args=[app], id="card_theme_expire", replace_existing=True)
 
     scheduler.start()
     try:

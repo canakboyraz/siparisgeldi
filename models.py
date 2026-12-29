@@ -589,6 +589,18 @@ class LoyaltyOrderClaim(db.Model):
     customer = db.relationship("LoyaltyCustomer", backref=db.backref("order_claims", lazy="dynamic", cascade="all, delete-orphan"))
 
 
+class LoyaltyCardStyle(db.Model):
+    """Apple Cüzdan kartının görünümü: tema ve işletme logosu (yabancı anahtar yok)."""
+    __tablename__ = "loyalty_card_styles"
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(db.Integer, unique=True, nullable=False, index=True)
+    theme = db.Column(db.String(20), nullable=False, default="klasik")
+    until = db.Column(db.DateTime)                      # mevsimlik tema bu anda klasiğe döner (UTC)
+    logo = db.Column(db.LargeBinary)                    # PNG, en çok 480x150
+    changed_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class LoyaltyGame(db.Model):
     """Damga kartı oyunu ayarı: kazananın kartı tamamlanır (yabancı anahtar yok)."""
     __tablename__ = "loyalty_games"

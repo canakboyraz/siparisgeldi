@@ -2600,3 +2600,10 @@ body.is-kiosk .ticket-no{font-size:1.45rem}
 .kv-tag{display:inline-block;padding:3px 12px;border-radius:999px;background:#FFD166;color:#2B1A11;font-size:1rem}
 .kv-tag[hidden],.kv-stop[hidden]{display:none}
 .kv-stop{min-height:46px;border:1px solid #7A6151;border-radius:14px;background:transparent;color:#F8EDE1;font:inherit;font-weight:600;cursor:pointer}
+.lc-themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;max-width:760px;margin:.9rem 0 1rem}
+.lc-themes label{position:relative;cursor:pointer}
+.lc-themes input{position:absolute;opacity:0}
+.lc-themes img{display:block;width:100%;height:auto;border-radius:12px;border:3px solid transparent;box-shadow:0 0 0 1px var(--line)}
+.lc-themes input:checked+img{border-color:var(--accent,#FF8A65)}
+.lc-themes input:focus-visible+img{outline:3px solid var(--ink);outline-offset:2px}
+.lc-themes span{display:block;margin-top:7px;font-weight:650}.lc-themes small{font-weight:500;color:var(--muted)}

@@ -455,6 +455,8 @@ def setup():
     import wallet
     import loyalty_game
     import loyalty_notify
+    import wallet_theme
+    card_look = wallet.card_style(program.id) if program else None
     wallet_info = {}
     if program:
         holders = loyalty_notify.wallet_customers(program)
@@ -468,9 +470,59 @@ def setup():
     return render_template("loyalty/setup.html", program=program, customers=customers, pending=pending,
                            stats=stats, q=q, mask_phone=loyalty.mask_phone, wallet_info=wallet_info,
                            wallet_ids=wallet_ids, only_wallet=only_wallet,
+                           themes=wallet_theme.THEMES, theme=wallet.active_theme(card_look),
+                           has_card_logo=bool(card_look and card_look.logo),
                            game=loyalty_game.settings(program) if program else None, game_levels=loyalty_game.LEVELS,
                            game_stats=loyalty_game.week_stats(program) if program else {},
                            join_url=url_for("loyalty_public.join", token=program.token, _external=True) if program else "")
+
+
+@loyalty_bp.post("/kart-tasarimi")
+@login_required
+def card_design():
+    """Apple Cüzdan kartının teması ve logosu; kartı ekleyenlerin telefonunda da yenilenir."""
+    import loyalty_notify
+    import wallet
+    import wallet_theme
+    from models import LoyaltyCardStyle
+    program = loyalty.get_program(current_user) or abort(404)
+    style = wallet.card_style(program.id) or LoyaltyCardStyle(program_id=program.id)
+    upload = request.files.get("logo")
+    if upload and upload.filename:
+        try:
+            style.logo = wallet_theme.logo_from_upload(upload.stream)
+        except ValueError as exc:
+            flash(str(exc), "error")
+            return redirect(url_for("loyalty.setup") + "#kart-tasarimi")
+    elif request.form.get("logo_remove") == "1":
+        style.logo = None
+    theme = request.form.get("theme")
+    style.theme = theme if theme in wallet_theme.THEMES else "klasik"
+    style.until = wallet_theme.season_end() if style.theme != "klasik" else None
+    style.changed_at = datetime.utcnow()
+    db.session.add(style)
+    db.session.commit()
+    ids = [c.id for c in loyalty_notify.wallet_customers(program)]
+    wallet.push_customers(current_app._get_current_object(), ids)
+    flash(f"Kart tasarımı kaydedildi. {len(ids)} Cüzdan kartı birkaç dakika içinde yenilenir.", "success")
+    return redirect(url_for("loyalty.setup") + "#kart-tasarimi")
+
+
+@loyalty_bp.get("/kart-tasarimi/<theme>.png")
+@login_required
+def card_design_preview(theme):
+    import wallet
+    import wallet_theme
+    program = loyalty.get_program(current_user) or abort(404)
+    if theme not in wallet_theme.THEMES:
+        abort(404)
+    required, shown = program.stamps_required, (program.stamps_required + 1) // 2
+    body = (wallet.strip_png(required, shown, 750, 246) if theme == "klasik"
+            else wallet_theme.strip_png(theme, required, shown, 750, 246))
+    response = make_response(body)
+    response.headers["Content-Type"] = "image/png"
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    return response
 
 
 @loyalty_bp.post("/oyun")
