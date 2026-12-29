@@ -112,6 +112,24 @@
   {% endif %}
 </div>
 
+<div class="card" id="oyun" style="margin-top:1rem">
+  <div class="section-head"><div class="card-title">Oyun: Tam Kıvamında</div>
+    <span class="badge {{ 'green' if game.enabled }}">{{ 'Açık' if game.enabled else 'Kapalı' }}</span></div>
+  <p class="muted" style="margin-top:0">Damgasını alan müşteri günde bir kez oynar. 5 bardağı da tam çizgide durduranın kartı dolar: <b>{{ program.reward }}</b>.</p>
+  <form method="post" action="{{ url_for('loyalty.game_settings') }}">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <label class="lc-check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if game.enabled }}> <span>Müşterilere oyunu göster</span></label>
+    <div class="lc-game-fields">
+      <div class="field"><label for="g-level">Zorluk</label><select name="difficulty" id="g-level">
+        {% for k, v in game_levels.items() %}<option value="{{ k }}" {{ 'selected' if game.difficulty == k }}>{{ v.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="g-limit">Haftada en çok kazanan</label><input type="number" id="g-limit" name="weekly_limit" min="1" max="50" value="{{ game.weekly_limit }}"></div>
+    </div>
+    <p class="hint">Sınır dolunca oyun pazartesiye kadar kapanır. Bu hafta: {{ game_stats.plays }} kişi oynadı, {{ game_stats.wins }} kişi kazandı.</p>
+    <div class="inline dp-wrap"><button class="btn btn-primary" type="submit">Kaydet</button>
+      <a class="btn btn-ghost" href="{{ url_for('loyalty.game_trial') }}">Oyunu kendin dene</a></div>
+  </form>
+</div>
+
 <div class="card" id="musteriler" style="margin-top:1rem">
   <div class="section-head"><div class="card-title">Müşteriler</div>
     <div class="lc-cust-tools">

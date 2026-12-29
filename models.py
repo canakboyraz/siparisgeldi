@@ -589,6 +589,35 @@ class LoyaltyOrderClaim(db.Model):
     customer = db.relationship("LoyaltyCustomer", backref=db.backref("order_claims", lazy="dynamic", cascade="all, delete-orphan"))
 
 
+class LoyaltyGame(db.Model):
+    """Damga kartı oyunu ayarı: kazananın kartı tamamlanır (yabancı anahtar yok)."""
+    __tablename__ = "loyalty_games"
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(db.Integer, unique=True, nullable=False, index=True)
+    enabled = db.Column(db.Boolean, nullable=False, default=False)
+    difficulty = db.Column(db.Integer, nullable=False, default=2)      # 1 zor | 2 çok zor | 3 efsane
+    weekly_limit = db.Column(db.Integer, nullable=False, default=3)    # haftada en çok kaç kazanan
+
+
+class LoyaltyPlay(db.Model):
+    """Müşterinin oyun hakkı: günde bir kez (yabancı anahtar yok)."""
+    __tablename__ = "loyalty_plays"
+    __table_args__ = (db.UniqueConstraint("program_id", "customer_id", "day", name="uq_loyalty_play_day"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    program_id = db.Column(db.Integer, nullable=False, index=True)
+    customer_id = db.Column(db.Integer, nullable=False, index=True)
+    day = db.Column(db.String(10), nullable=False)                     # Türkiye günü, 2026-12-29
+    seed = db.Column(db.String(24), nullable=False)
+    difficulty = db.Column(db.Integer, nullable=False, default=2)
+    result = db.Column(db.String(6), nullable=False, default="open")   # open | won | lost
+    cups = db.Column(db.Integer, nullable=False, default=0)            # tutturulan bardak
+    stamps = db.Column(db.Integer, nullable=False, default=0)          # kazanınca eklenen damga
+    started_at = db.Column(db.DateTime, default=datetime.utcnow)
+    finished_at = db.Column(db.DateTime, index=True)
+
+
 class WalletRegistration(db.Model):
     """Apple Cüzdan'a eklenmiş damga kartı: hangi iPhone, hangi bildirim adresi."""
     __tablename__ = "wallet_registrations"

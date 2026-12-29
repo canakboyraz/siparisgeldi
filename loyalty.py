@@ -149,7 +149,13 @@ def card_state(program, customer) -> dict:
         "last_id": last.id if last else 0,
         "last_stamps": last.stamps if last else 0,
         "cooldown": cooldown_left(program, customer),
+        "game": _game_state(program, customer),
     }
+
+
+def _game_state(program, customer) -> str:
+    import loyalty_game
+    return loyalty_game.state(program, customer)
 
 
 def order_claim_problem(program, order, now=None):

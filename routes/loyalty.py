@@ -313,6 +313,55 @@ def forget(token):
     return response
 
 
+# ── Oyun: "Tam Kıvamında" ────────────────────────────────────────────────────
+
+def _game_customer(program):
+    return _customer_from_key(program, request.args.get("a")) or _cookie_customer(program)
+
+
+@loyalty_public_bp.route("/k/<token>/oyun")
+def game(token):
+    import loyalty_game
+    program = _active_program(token)
+    customer = _game_customer(program)
+    if not customer:
+        return redirect(url_for("loyalty_public.join", token=token))
+    state = loyalty_game.state(program, customer)
+    if not program.is_active or state == "off":
+        return redirect(_card_url(program, customer))
+    key = card_key(program, customer)
+    response = make_response(render_template(
+        "loyalty/game.html", program=program, trial=False, state=state, game=loyalty_game.settings(program),
+        cups=loyalty_game.CUPS, card_url=_card_url(program, customer), practice=loyalty_game.practice_plan(),
+        start_url=url_for("loyalty_public.game_start", token=token, a=key),
+        finish_url=url_for("loyalty_public.game_finish", token=token, a=key)))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@loyalty_public_bp.post("/k/<token>/oyun/basla")
+def game_start(token):
+    import loyalty_game
+    program = _active_program(token)
+    customer = _game_customer(program) or abort(404)
+    play = loyalty_game.start(program, customer) if program.is_active else None
+    if not play:
+        return jsonify({"error": "Bugünkü hakkın bitmiş ya da oyun şu an kapalı."}), 409
+    return jsonify({"rounds": loyalty_game.plan(play.seed, play.difficulty)})
+
+
+@loyalty_public_bp.post("/k/<token>/oyun/bitir")
+def game_finish(token):
+    import loyalty_game
+    program = _active_program(token)
+    customer = _game_customer(program) or abort(404)
+    data = request.get_json(silent=True)
+    play = loyalty_game.finish(program, customer, data.get("holds") if isinstance(data, dict) else None)
+    if not play:
+        return jsonify({"error": "Oyun bulunamadı."}), 404
+    return jsonify({"won": play.result == "won", "cups": play.cups, "stamps": play.stamps})
+
+
 # ── İşletme paneli ───────────────────────────────────────────────────────────
 
 def _int(name, default, low, high):
@@ -374,6 +423,7 @@ def setup():
             "ready": base.filter(LoyaltyCustomer.stamps >= program.stamps_required).count(),
         }
     import wallet
+    import loyalty_game
     import loyalty_notify
     wallet_info = {}
     if program:
@@ -388,7 +438,38 @@ def setup():
     return render_template("loyalty/setup.html", program=program, customers=customers, pending=pending,
                            stats=stats, q=q, mask_phone=loyalty.mask_phone, wallet_info=wallet_info,
                            wallet_ids=wallet_ids, only_wallet=only_wallet,
+                           game=loyalty_game.settings(program) if program else None, game_levels=loyalty_game.LEVELS,
+                           game_stats=loyalty_game.week_stats(program) if program else {},
                            join_url=url_for("loyalty_public.join", token=program.token, _external=True) if program else "")
+
+
+@loyalty_bp.post("/oyun")
+@login_required
+def game_settings():
+    import loyalty_game
+    program = loyalty.get_program(current_user) or abort(404)
+    loyalty_game.save(program, request.form.get("enabled") == "1", _int("difficulty", 2, 1, 3), _int("weekly_limit", 3, 1, 50))
+    flash("Oyun ayarları kaydedildi.", "success")
+    return redirect(url_for("loyalty.setup") + "#oyun")
+
+
+@loyalty_bp.route("/oyun/dene")
+@login_required
+def game_trial():
+    """İşletme sahibi zorluğu kendi dener; hak, damga ve sayaç etkilenmez."""
+    import secrets
+    import loyalty_game
+    program = loyalty.get_program(current_user) or abort(404)
+    level = request.args.get("zorluk", loyalty_game.settings(program).difficulty, type=int)
+    level = level if level in loyalty_game.LEVELS else 2
+    if request.args.get("yeni") == "1":
+        response = jsonify({"rounds": loyalty_game.plan(secrets.token_hex(8), level)})
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    return render_template("loyalty/game.html", program=program, trial=True, state="ready", level=level,
+                           levels=loyalty_game.LEVELS, game=loyalty_game.settings(program), cups=loyalty_game.CUPS,
+                           card_url=url_for("loyalty.setup") + "#oyun", practice=loyalty_game.practice_plan(),
+                           start_url=url_for("loyalty.game_trial", zorluk=level, yeni=1), finish_url="")
 
 
 @loyalty_bp.post("/bildirim")
@@ -492,7 +573,9 @@ def delete_customer(customer_id):
     program = loyalty.get_program(current_user) or abort(404)
     customer = loyalty.find_customer(program, customer_id) or abort(404)
     from models import WalletRegistration
+    from models import LoyaltyPlay
     WalletRegistration.query.filter_by(customer_id=customer.id).delete()
+    LoyaltyPlay.query.filter_by(program_id=program.id, customer_id=customer.id).delete()
     db.session.delete(customer)
     db.session.commit()
     flash("Müşteri ve damga geçmişi silindi.", "success")
@@ -502,7 +585,7 @@ def delete_customer(customer_id):
 HISTORY_FILTERS = {
     "": ("Tümü", None),
     "bekleyen": ("Bekleyen", ("pending", None)),
-    "onay": ("Onaylanan", ("approved", ("welcome", "visit", "order"))),
+    "onay": ("Onaylanan", ("approved", ("welcome", "visit", "order", "game"))),
     "red": ("Reddedilen", ("rejected", None)),
     "odul": ("Ödül", ("approved", ("reward",))),
 }
