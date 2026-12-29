@@ -470,7 +470,8 @@ def setup():
     return render_template("loyalty/setup.html", program=program, customers=customers, pending=pending,
                            stats=stats, q=q, mask_phone=loyalty.mask_phone, wallet_info=wallet_info,
                            wallet_ids=wallet_ids, only_wallet=only_wallet,
-                           themes=wallet_theme.THEMES, theme=wallet.active_theme(card_look),
+                           themes={k: wallet_theme.THEMES[k] for k in wallet_theme.CHOICES},
+                           theme="klasik" if wallet.active_theme(card_look) == "klasik" else "yilbasi",
                            has_card_logo=bool(card_look and card_look.logo),
                            game=loyalty_game.settings(program) if program else None, game_levels=loyalty_game.LEVELS,
                            game_stats=loyalty_game.week_stats(program) if program else {},
@@ -496,9 +497,7 @@ def card_design():
             return redirect(url_for("loyalty.setup") + "#kart-tasarimi")
     elif request.form.get("logo_remove") == "1":
         style.logo = None
-    theme = request.form.get("theme")
-    style.theme = theme if theme in wallet_theme.THEMES else "klasik"
-    style.until = wallet_theme.season_end() if style.theme != "klasik" else None
+    style.theme, style.until = wallet_theme.pick(request.form.get("theme"))
     style.changed_at = datetime.utcnow()
     db.session.add(style)
     db.session.commit()

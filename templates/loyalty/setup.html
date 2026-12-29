@@ -119,7 +119,7 @@
     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
     <div class="lc-themes">{% for k, t in themes.items() %}
       <label><input type="radio" name="theme" value="{{ k }}" {{ 'checked' if theme == k }}>
-        <img src="{{ url_for('loyalty.card_design_preview', theme=k) }}" alt="" width="375" height="123" loading="lazy"><span>{{ t.name }}{% if k == 'yilbasi' %} <small>10 Ocak'tan sonra klasiğe döner</small>{% endif %}</span></label>{% endfor %}</div>
+        <img src="{{ url_for('loyalty.card_design_preview', theme=k) }}" alt="" width="375" height="123" loading="lazy"><span>{{ t.name }}{% if k == 'yilbasi' %} <small>“Mutlu yıllar” yazısı 10 Ocak'ta kalkar, tasarım kalır</small>{% endif %}</span></label>{% endfor %}</div>
     <div class="field"><label for="lc-logo-file">Karttaki logo</label>
       <input type="file" id="lc-logo-file" name="logo" accept="image/png,image/webp,image/jpeg">
       <p class="hint">Zemini saydam, beyaz logo en iyi görünür. {{ 'Şu an logon kullanılıyor.' if has_card_logo }}</p></div>

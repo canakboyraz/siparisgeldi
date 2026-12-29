@@ -229,14 +229,19 @@ class WalletTest(unittest.TestCase):
         self.assertGreater(wallet.updated_at(self.customer), before)
         manifest = json.loads(z.read("manifest.json"))
         self.assertEqual(manifest["strip.png"], hashlib.sha1(z.read("strip.png")).hexdigest())
-        # mevsim bitince klasiğe döner, logo kalır
+        # mevsim bitince yalnız yeni yıl yazısı kalkar; tasarım ve logo kalır
         import wallet_theme
         style = LoyaltyCardStyle.query.one()
         style.until = datetime.utcnow() - timedelta(minutes=1)
         db.session.commit()
-        self.assertEqual(wallet.active_theme(style), "klasik")
+        self.assertEqual(wallet.active_theme(style), "kis")
         self.assertEqual(wallet_theme.expire(self.app), 1)
-        self.assertEqual(self._pass()[1]["backgroundColor"], "rgb(21, 48, 40)")
+        after = self._pass()[1]
+        self.assertEqual(after["backgroundColor"], "rgb(16, 33, 59)")
+        self.assertEqual([f["key"] for f in after["storeCard"]["auxiliaryFields"]], ["name"])
+        self.assertEqual(wallet_theme.expire(self.app), 0)
+        self.assertEqual(wallet_theme.pick("yilbasi", datetime(2027, 3, 1)), ("kis", None))
+        self.assertEqual(wallet_theme.pick("yilbasi", datetime(2026, 12, 29)), ("yilbasi", datetime(2027, 1, 10, 21)))
         self._design(theme="klasik", logo_remove="1")
         self.assertIn("logoText", self._pass()[1])
 

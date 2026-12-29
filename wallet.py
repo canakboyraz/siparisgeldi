@@ -119,10 +119,12 @@ def card_style(program_id):
 
 
 def active_theme(style, now=None) -> str:
-    """Geçerli tema; mevsimi geçen tema klasik sayılır."""
+    """Geçerli tema; mevsimi geçen yılbaşı teması yazısız kış hâline döner."""
     from wallet_theme import THEMES
-    if not style or style.theme not in THEMES or (style.until and style.until <= (now or datetime.utcnow())):
+    if not style or style.theme not in THEMES:
         return "klasik"
+    if style.until and style.until <= (now or datetime.utcnow()):
+        return "kis"
     return style.theme
 
 
@@ -261,8 +263,9 @@ def pass_json(program, customer, card_url: str, web_service_url: str) -> dict:
         from wallet_theme import THEMES
         look = THEMES[theme]
         data["backgroundColor"], data["labelColor"] = ("rgb({}, {}, {})".format(*look[k]) for k in ("bg", "label"))
-        data["storeCard"]["auxiliaryFields"].append(
-            {"key": "greeting", "label": look["greeting"][0], "value": look["greeting"][1]})
+        if look.get("greeting"):
+            data["storeCard"]["auxiliaryFields"].append(
+                {"key": "greeting", "label": look["greeting"][0], "value": look["greeting"][1]})
     if style and style.logo:
         data.pop("logoText")                # logoda işletme adı zaten yazıyor
     lat, lng = getattr(program, "latitude", None), getattr(program, "longitude", None)
