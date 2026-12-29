@@ -112,6 +112,24 @@
   {% endif %}
 </div>
 
+{% if wallet_info.ready %}
+<div class="card" id="kart-tasarimi" style="margin-top:1rem">
+  <div class="card-title">Apple Cüzdan kart tasarımı</div>
+  <form method="post" action="{{ url_for('loyalty.card_design') }}" enctype="multipart/form-data">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <div class="lc-themes">{% for k, t in themes.items() %}
+      <label><input type="radio" name="theme" value="{{ k }}" {{ 'checked' if theme == k }}>
+        <img src="{{ url_for('loyalty.card_design_preview', theme=k) }}" alt="" width="375" height="123" loading="lazy"><span>{{ t.name }}{% if k == 'yilbasi' %} <small>10 Ocak'tan sonra klasiğe döner</small>{% endif %}</span></label>{% endfor %}</div>
+    <div class="field"><label for="lc-logo-file">Karttaki logo</label>
+      <input type="file" id="lc-logo-file" name="logo" accept="image/png,image/webp,image/jpeg">
+      <p class="hint">Zemini saydam, beyaz logo en iyi görünür. {{ 'Şu an logon kullanılıyor.' if has_card_logo }}</p></div>
+    {% if has_card_logo %}<label class="lc-check"><input type="checkbox" name="logo_remove" value="1"> <span>Logoyu kaldır</span></label>{% endif %}
+    <button class="btn btn-primary" type="submit">Kaydet ve kartları yenile</button>
+    <p class="hint">Kartı daha önce ekleyenlerde de yenilenir; müşteriye bildirim gitmez.</p>
+  </form>
+</div>
+{% endif %}
+
 <div class="card" id="oyun" style="margin-top:1rem">
   <div class="section-head"><div class="card-title">Oyun: Tam Kıvamında</div>
     <span class="badge {{ 'green' if game.enabled }}">{{ 'Açık' if game.enabled else 'Kapalı' }}</span></div>

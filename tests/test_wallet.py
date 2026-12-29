@@ -198,6 +198,59 @@ class WalletTest(unittest.TestCase):
             self.assertEqual(img.size, (375, 123))
         self.assertEqual(Image.open(io.BytesIO(wallet.icon_png(87))).size, (87, 87))
 
+    def _design(self, **data):
+        page = self.staff.get("/panel/sadakat").get_data(as_text=True)
+        token = re.search(r'name="_csrf_token" value="([^"]+)"', page).group(1)
+        return self.staff.post("/panel/sadakat/kart-tasarimi", data={"_csrf_token": token, **data},
+                               content_type="multipart/form-data")
+
+    def _pass(self):
+        z = zipfile.ZipFile(io.BytesIO(wallet.build_pkpass(self.program, self.customer, "https://x/k", "https://x/wallet")))
+        return z, json.loads(z.read("pass.json"))
+
+    def test_new_year_theme_and_logo(self):
+        from PIL import Image
+        from models import LoyaltyCardStyle
+        z, classic = self._pass()
+        self.assertEqual((classic["backgroundColor"], classic["logoText"]), ("rgb(21, 48, 40)", "Pion Coffee Shop"))
+        before = wallet.updated_at(self.customer)
+        png = io.BytesIO()
+        logo = Image.new("RGBA", (1000, 600), (0, 0, 0, 0))
+        logo.paste((255, 255, 255, 255), (100, 100, 900, 500))
+        logo.save(png, "PNG")
+        png.seek(0)
+        self.assertEqual(self._design(theme="yilbasi", logo=(png, "logo.png")).status_code, 302)
+        z, data = self._pass()
+        self.assertEqual(data["backgroundColor"], "rgb(16, 33, 59)")
+        self.assertNotIn("logoText", data)
+        self.assertEqual(data["storeCard"]["auxiliaryFields"][-1]["value"], "Mutlu yıllar!")
+        self.assertEqual(Image.open(io.BytesIO(z.read("strip@3x.png"))).size, (1125, 369))
+        self.assertEqual(Image.open(io.BytesIO(z.read("logo@3x.png"))).size, (300, 150))
+        self.assertGreater(wallet.updated_at(self.customer), before)
+        manifest = json.loads(z.read("manifest.json"))
+        self.assertEqual(manifest["strip.png"], hashlib.sha1(z.read("strip.png")).hexdigest())
+        # mevsim bitince klasiğe döner, logo kalır
+        import wallet_theme
+        style = LoyaltyCardStyle.query.one()
+        style.until = datetime.utcnow() - timedelta(minutes=1)
+        db.session.commit()
+        self.assertEqual(wallet.active_theme(style), "klasik")
+        self.assertEqual(wallet_theme.expire(self.app), 1)
+        self.assertEqual(self._pass()[1]["backgroundColor"], "rgb(21, 48, 40)")
+        self._design(theme="klasik", logo_remove="1")
+        self.assertIn("logoText", self._pass()[1])
+
+    def test_bad_logo_and_season(self):
+        import wallet_theme
+        self._design(theme="yilbasi", logo=(io.BytesIO(b"resim degil"), "a.png"))
+        self.assertIsNone(wallet.card_style(self.program.id))
+        self.assertEqual(wallet_theme.season_end(datetime(2026, 12, 29)), datetime(2027, 1, 10, 21))
+        self.assertEqual(wallet_theme.season_end(datetime(2027, 1, 5)), datetime(2027, 1, 10, 21))
+        self.assertEqual(self.staff.get("/panel/sadakat/kart-tasarimi/yilbasi.png").status_code, 200)
+        self.assertEqual(self.staff.get("/panel/sadakat/kart-tasarimi/yok.png").status_code, 404)
+        for required in (4, 6, 8, 10, 12):
+            self.assertTrue(wallet_theme.strip_png("yilbasi", required, required, 375, 123))
+
 
 if __name__ == "__main__":
     unittest.main()

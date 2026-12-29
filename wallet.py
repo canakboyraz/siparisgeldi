@@ -113,13 +113,28 @@ def check_auth(serial: str, header: str) -> bool:
     return bool(sent) and hmac.compare_digest(sent, auth_token(serial))
 
 
+def card_style(program_id):
+    from models import LoyaltyCardStyle
+    return LoyaltyCardStyle.query.filter_by(program_id=program_id).first()
+
+
+def active_theme(style, now=None) -> str:
+    """Geçerli tema; mevsimi geçen tema klasik sayılır."""
+    from wallet_theme import THEMES
+    if not style or style.theme not in THEMES or (style.until and style.until <= (now or datetime.utcnow())):
+        return "klasik"
+    return style.theme
+
+
 def updated_at(customer) -> datetime:
     """Kartın son değiştiği an (oluşturma ya da son onay/ödül)."""
     from extensions import db
     from models import LoyaltyRequest
     last = (db.session.query(db.func.max(LoyaltyRequest.decided_at))
             .filter(LoyaltyRequest.customer_id == customer.id).scalar())
-    times = [t for t in (customer.created_at, last, getattr(customer, "wallet_message_at", None)) if t]
+    style = card_style(customer.program_id)
+    styled = [style.changed_at, style.until if style.until and style.until <= datetime.utcnow() else None] if style else []
+    times = [t for t in (customer.created_at, last, getattr(customer, "wallet_message_at", None), *styled) if t]
     return max(times) if times else datetime(2026, 1, 1)
 
 
@@ -240,6 +255,16 @@ def pass_json(program, customer, card_url: str, web_service_url: str) -> dict:
                       "messageEncoding": "iso-8859-1", "altText": "Kasada okutun"}],
     }
     data["barcode"] = data["barcodes"][0]   # iOS 8 öncesi uyumluluk
+    style = card_style(program.id)
+    theme = active_theme(style)
+    if theme != "klasik":
+        from wallet_theme import THEMES
+        look = THEMES[theme]
+        data["backgroundColor"], data["labelColor"] = ("rgb({}, {}, {})".format(*look[k]) for k in ("bg", "label"))
+        data["storeCard"]["auxiliaryFields"].append(
+            {"key": "greeting", "label": look["greeting"][0], "value": look["greeting"][1]})
+    if style and style.logo:
+        data.pop("logoText")                # logoda işletme adı zaten yazıyor
     lat, lng = getattr(program, "latitude", None), getattr(program, "longitude", None)
     if lat and lng:
         data["locations"] = [{"latitude": float(lat), "longitude": float(lng),
@@ -259,14 +284,27 @@ def _sign(manifest: bytes) -> bytes:
 def build_pkpass(program, customer, card_url: str, web_service_url: str) -> bytes:
     required = program.stamps_required
     shown = min(customer.stamps, required)
+    style = card_style(program.id)
+    theme = active_theme(style)
+    if theme == "klasik":
+        strip = strip_png
+    else:
+        import wallet_theme
+
+        def strip(*size):
+            return wallet_theme.strip_png(theme, *size)
     files = {
         "pass.json": json.dumps(pass_json(program, customer, card_url, web_service_url), ensure_ascii=False).encode(),
         "icon.png": icon_png(29), "icon@2x.png": icon_png(58), "icon@3x.png": icon_png(87),
         "logo.png": logo_png(50), "logo@2x.png": logo_png(100), "logo@3x.png": logo_png(150),
-        "strip.png": strip_png(required, shown, 375, 123),
-        "strip@2x.png": strip_png(required, shown, 750, 246),
-        "strip@3x.png": strip_png(required, shown, 1125, 369),
+        "strip.png": strip(required, shown, 375, 123),
+        "strip@2x.png": strip(required, shown, 750, 246),
+        "strip@3x.png": strip(required, shown, 1125, 369),
     }
+    if style and style.logo:
+        import wallet_theme
+        files.update({f"logo{suffix}.png": wallet_theme.logo_png(bytes(style.logo), n)
+                      for n, suffix in ((1, ""), (2, "@2x"), (3, "@3x"))})
     manifest = json.dumps({name: hashlib.sha1(body).hexdigest() for name, body in files.items()}).encode()
     files["manifest.json"] = manifest
     files["signature"] = _sign(manifest)
