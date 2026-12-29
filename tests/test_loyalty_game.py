@@ -43,7 +43,7 @@ class LoyaltyGameTest(_Base):
     def test_scan_opens_game_without_approval(self):
         program, customer = self._ready(approve=False)
         self.assertEqual(loyalty_game.state(program, customer), "ready")
-        self.assertIn("Bugünkü hakkın hazır", self.phone.get(f"/k/{program.token}/kart").get_data(as_text=True))
+        self.assertIn("hakkın gitmez", self.phone.get(f"/k/{program.token}/kart").get_data(as_text=True))
         rounds = self._post(program, "basla").get_json()["rounds"]
         self._age()
         self.assertTrue(self._post(program, "bitir", {"holds": self._holds(rounds)}).get_json()["won"])
@@ -135,13 +135,28 @@ class LoyaltyGameTest(_Base):
         db.session.commit()
         self.assertEqual(loyalty_game.state(program, customer), "full")
 
+    def test_practice_keeps_the_daily_right(self):
+        program, customer = self._ready()
+        for _ in range(3):
+            rounds = self.phone.get(f"/k/{program.token}/oyun/deneme").get_json()["rounds"]
+            self.assertEqual(len(rounds), 5)
+        self.assertEqual((LoyaltyPlay.query.count(), loyalty_game.state(program, customer)), (0, "ready"))
+        loyalty_game.save(program, False, 2, 3)
+        self.assertEqual(self.phone.get(f"/k/{program.token}/oyun/deneme").status_code, 404)
+
+    def test_landing_page_explains_the_prize(self):
+        program = self._start_program()
+        self.assertNotIn("Oyunu kazan", self.phone.get(f"/k/{program.token}").get_data(as_text=True))
+        loyalty_game.save(program, True, 2, 3)
+        self.assertIn("Oyunu kazan: 1 kahve bedava", self.phone.get(f"/k/{program.token}").get_data(as_text=True))
+
     def test_settings_and_trial(self):
         program = self._start_program()
         token = self._csrf(self.staff, "/panel/sadakat")
         self.staff.post("/panel/sadakat/oyun", data={"_csrf_token": token, "enabled": "1", "difficulty": "3", "weekly_limit": "2"})
         game = loyalty_game.settings(program)
         self.assertEqual((game.enabled, game.difficulty, game.weekly_limit), (True, 3, 2))
-        self.assertIn("Denemeyi başlat", self.staff.get("/panel/sadakat/oyun/dene").get_data(as_text=True))
+        self.assertIn("Bu bir önizleme", self.staff.get("/panel/sadakat/oyun/dene").get_data(as_text=True))
         self.assertEqual(len(self.staff.get("/panel/sadakat/oyun/dene?yeni=1").get_json()["rounds"]), 5)
         self.assertEqual(LoyaltyPlay.query.count(), 0)
 

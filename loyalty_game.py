@@ -66,6 +66,12 @@ def week_stats(program) -> dict:
     return {"plays": plays, "wins": _wins(program)}
 
 
+def is_open(program) -> bool:
+    """Yeni gelen müşteriye tanıtılabilir mi? (açık ve haftanın ödülü bitmemiş)"""
+    game = LoyaltyGame.query.filter_by(program_id=program.id, enabled=True).first()
+    return bool(game and _wins(program) < game.weekly_limit)
+
+
 # ── Oynama hakkı ──────────────────────────────────────────────────────────
 
 def _todays_play(program, customer):
@@ -111,8 +117,13 @@ def plan(seed: str, difficulty: int) -> list:
     return rounds
 
 
+def practice_rounds(difficulty: int) -> list:
+    """Hak harcamayan deneme: ilk bardak kolay (oyunu öğretir), kalanı gerçek oyunun zorluğunda."""
+    return [practice_plan()] + plan(secrets.token_hex(8), difficulty)[1:]
+
+
 def practice_plan() -> dict:
-    """Isınma bardağı: herkesin denemesi için geniş aralık."""
+    """Öğretici bardak: herkesin tutturabilmesi için geniş aralık."""
     return {"full": 2100, "power": 1.2, "line": 0.75, "low": 2100 * 0.75 ** (1 / 1.2) - 70, "high": 2100 * 0.75 ** (1 / 1.2) + 70}
 
 

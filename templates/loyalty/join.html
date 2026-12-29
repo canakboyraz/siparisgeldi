@@ -7,6 +7,12 @@
   {% else %}<p>Kartına katıl, ilk ziyaretinde <b>{{ program.welcome_stamps }} damga</b> hediye.</p>{% endif %}
   <div class="lc-dots lc-dots-demo" aria-hidden="true">{% for i in range(program.stamps_required) %}<span class="{{ 'add' if i < program.welcome_stamps }}"></span>{% endfor %}</div>
 </section>
+{% if game_open(program) %}
+<section class="lc-card lc-game-link lc-game-promo">
+  <span class="lc-game-cup" aria-hidden="true"></span>
+  <span><b>Oyunu kazan: {{ program.reward }}</b><span>5 bardağı tam çizgide durdur, damga kartın beklemeden dolsun. Kartını aç, hemen oyna. Denemesi ücretsiz.</span></span>
+</section>
+{% endif %}
 <form method="post" class="lc-card lc-form" novalidate>
   <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
   {% if error %}<p class="lc-error" role="alert">{{ error }}</p>{% endif %}

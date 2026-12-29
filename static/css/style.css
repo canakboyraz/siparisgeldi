@@ -2586,3 +2586,17 @@ body.is-kiosk .ticket-no{font-size:1.45rem}
 @keyframes kv-pop{40%{transform:scale(1.025)}}
 @media (prefers-reduced-motion:reduce){.kv-stage.is-hit svg{animation:none}}
 .kv-back[hidden]{display:none}
+.lc-game-link em{display:inline-block;margin-top:10px;padding:9px 22px;border-radius:999px;background:#FFD166;color:#2B1A11;font-style:normal;font-weight:750}
+.lc-game-link em[hidden]{display:none}
+.lc-game-link>span:last-child{flex:1;min-width:0}
+.lc-game-link span span{display:block;margin-top:3px;line-height:1.4}
+.lc-game-promo:active{transform:none}
+.kv-prize{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:#FFD166;color:#2B1A11;font-size:1.15rem}
+.kv-info .kv-prize b{color:#2B1A11}.kv-prize span{font-weight:600}
+.kv-info ol{margin:0 0 1rem;padding-left:1.3rem;color:#E6D3C2;line-height:1.6}
+.kv-info .kv-two{display:flex;flex-direction:column;gap:1px;height:auto;padding:12px;margin-top:.55rem;white-space:normal}
+.kv-two span{font-size:.88rem;font-weight:500}.kv-info .btn-primary.kv-two b{color:#2B1A11}
+#kv-title[hidden]{display:none}
+.kv-tag{display:inline-block;padding:3px 12px;border-radius:999px;background:#FFD166;color:#2B1A11;font-size:1rem}
+.kv-tag[hidden],.kv-stop[hidden]{display:none}
+.kv-stop{min-height:46px;border:1px solid #7A6151;border-radius:14px;background:transparent;color:#F8EDE1;font:inherit;font-weight:600;cursor:pointer}
