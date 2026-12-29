@@ -8,19 +8,32 @@ FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "wal
 THEMES = {
     "klasik": {"name": "Klasik"},
     "yilbasi": {"name": "Yılbaşı", "bg": (16, 33, 59), "label": (255, 205, 120), "greeting": ("YENİ YIL", "Mutlu yıllar!")},
+    # Aynı tasarımın yeni yıl yazısı olmayan hâli: 10 Ocak'tan sonra yılbaşı buna döner ve kalıcıdır.
+    "kis": {"name": "Kış", "bg": (16, 33, 59), "label": (255, 205, 120)},
 }
+CHOICES = ("klasik", "yilbasi")                    # panelde seçilebilenler
+
 FULL = (1125, 369)
 
 
+def pick(theme: str, now=None):
+    """Paneldeki seçim → (tema, yeni yıl yazısının biteceği an). Mevsim dışında yazısız hâli seçilir."""
+    now = now or datetime.utcnow()
+    if theme != "yilbasi":
+        return "klasik", None
+    end = season_end(now)
+    return ("yilbasi", end) if (end - now).days <= 45 else ("kis", None)
+
+
 def season_end(now=None):
-    """Yılbaşı teması 10 Ocak gecesine kadar sürer (UTC)."""
+    """Yeni yıl yazısı 10 Ocak gecesine kadar görünür (UTC)."""
     now = now or datetime.utcnow()
     end = datetime(now.year, 1, 10, 21)
     return end if now < end else datetime(now.year + 1, 1, 10, 21)
 
 
 def expire(app, now=None):
-    """Günlük iş: mevsimi biten temayı klasiğe çevirir ve Cüzdan kartlarını günceller."""
+    """Günlük iş: 10 Ocak'tan sonra yeni yıl yazısını kaldırır (tasarım kalır) ve kartları günceller."""
     import wallet
     from extensions import db
     from loyalty_notify import wallet_customers
@@ -29,7 +42,7 @@ def expire(app, now=None):
         done = LoyaltyCardStyle.query.filter(LoyaltyCardStyle.until <= (now or datetime.utcnow())).all()
         ids = []
         for style in done:
-            style.theme, style.until, style.changed_at = "klasik", None, datetime.utcnow()
+            style.theme, style.until, style.changed_at = "kis", None, datetime.utcnow()
             program = db.session.get(LoyaltyProgram, style.program_id)
             ids += [c.id for c in wallet_customers(program)] if program else []
         db.session.commit()
