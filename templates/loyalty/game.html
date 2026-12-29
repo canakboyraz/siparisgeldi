@@ -5,7 +5,7 @@
 <nav class="kv-levels" aria-label="Zorluk">{% for k, v in levels.items() %}<a href="{{ url_for('loyalty.game_trial', zorluk=k) }}" {% if k == level %}aria-current="true"{% endif %}>{{ v.name }}</a>{% endfor %}</nav>
 {% endif %}
 <section class="kv" id="kv" data-state="{{ state }}">
-  <div class="kv-top"><h1>Tam Kıvamında</h1>
+  <div class="kv-top"><h1><span id="kv-title">Tam Kıvamında</span><span class="kv-tag" id="kv-tag" hidden>Deneme</span></h1>
     <ol class="kv-cups" id="kv-cups" aria-label="Bardaklar">{% for i in range(cups) %}<li></li>{% endfor %}</ol></div>
   <div class="kv-stage" id="kv-stage">
     <svg viewBox="0 0 300 330" aria-hidden="true">
@@ -19,14 +19,15 @@
     </svg>
     <p class="kv-say" id="kv-say" role="status" aria-live="polite"></p>
   </div>
-  <button type="button" class="kv-pour" id="kv-pour" hidden>Basılı tut, çizgide bırak</button>
+  <button type="button" class="kv-pour" id="kv-pour" hidden>Basılı tut</button>
+  <button type="button" class="kv-stop" id="kv-stop" hidden>Denemeyi bitir</button>
   <div class="kv-info" id="kv-info">
     {% if state == 'ready' %}
-    <p><b>5 bardağın 5'ini de çizgide durdur, damga kartın dolsun.</b> Ödülün: {{ program.reward }}.</p>
-    <ul><li>Basılı tut, kahve dolsun. Çizgiye gelince bırak.</li><li>Her bardak daha hızlı, çizgi daha ince.</li><li>Birini kaçırırsan oyun biter.{% if not trial %} Günde 1 hakkın var.{% endif %}</li></ul>
-    <button type="button" class="btn btn-primary btn-lg btn-block" id="kv-start">{{ 'Denemeyi başlat' if trial else 'Oyunu başlat' }}</button>
-    <button type="button" class="btn btn-ghost btn-block" id="kv-practice">Önce bir bardak ısın</button>
-    <p class="kv-small" id="kv-err" role="alert">{{ 'Bu bir deneme, damga ve haklar etkilenmez.' if trial else 'Başlatınca bugünkü hakkın kullanılır.' }}</p>
+    <p class="kv-prize"><span>Ödül</span><b>{{ program.reward }}</b></p>
+    <ol><li><b>Basılı tut</b>, kahve dolsun.</li><li>Tam <b>çizgide bırak</b>.</li><li>5 bardağın 5'ini de tuttur, <b>damga kartın hemen dolsun</b>.</li></ol>
+    <button type="button" class="btn btn-ghost btn-lg btn-block kv-two" id="kv-practice"><b>Önce dene</b><span>Hakkın gitmez, istediğin kadar</span></button>
+    <button type="button" class="btn btn-primary btn-lg btn-block kv-two" id="kv-start"><b>Ödüllü oyunu başlat</b><span>{{ 'Bu bir önizleme, ödül verilmez' if trial else 'Günde 1 hak, kaçırırsan biter' }}</span></button>
+    <p class="kv-small" id="kv-err" role="alert"></p>
     {% elif state == 'played' %}<p><b>Bugünkü hakkını kullandın.</b> Yeni hakkın bir sonraki gelişinde, yeni günde açılır.</p>
     {% elif state == 'full' %}<p><b>Bu haftanın {{ game.weekly_limit }} ödülü kazanıldı.</b> Oyun pazartesi yeniden açılır.</p>
     {% else %}<p><b>Oyun, kasadaki kodu okutunca açılır.</b> Geldiğinde okut, hemen oyna.</p>{% endif %}
@@ -36,12 +37,12 @@
 {% if state == 'ready' %}
 <script>
 (function () {
-  var trial = {{ trial|tojson }}, practice = {{ practice|tojson }}, startUrl = {{ start_url|tojson }}, finishUrl = {{ finish_url|tojson }};
+  var trial = {{ trial|tojson }}, practice = {{ practice|tojson }}, startUrl = {{ start_url|tojson }}, finishUrl = {{ finish_url|tojson }}, practiceUrl = {{ practice_url|tojson }};
   var csrf = {{ csrf_token()|tojson }}, reward = {{ program.reward|tojson }};
   var $ = function (id) { return document.getElementById(id); };
   var pour = $("kv-pour"), say = $("kv-say"), info = $("kv-info"), cups = $("kv-cups").children, err = $("kv-err"), stage = $("kv-stage");
   var TOP = 28, BOTTOM = 312, H = BOTTOM - TOP, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var rounds = [], index = 0, holds = [], step = null, pressed = null, raf = 0, warm = false, busy = false;
+  var rounds = [], index = 0, holds = [], step = null, pressed = null, raf = 0, practiceRun = 0, warm = false, busy = false;
 
   function y(level) { return BOTTOM - Math.min(1.04, level) * H; }
   function levelAt(ms) { return Math.pow(Math.max(0, ms) / step.full, step.power); }
@@ -53,12 +54,12 @@
     var hi = y(levelAt(step.high)), lo = y(levelAt(step.low));
     $("kv-band").setAttribute("y", hi); $("kv-band").setAttribute("height", Math.max(2, lo - hi));
     $("kv-line").setAttribute("transform", "translate(0," + y(step.line) + ")");
-    tell(warm ? "Isınma bardağı" : (index + 1) + ". bardak"); busy = false; pour.disabled = false;
+    tell(warm && index === 0 ? "Basılı tut ↓" : (warm ? "Deneme, " : "") + (index + 1) + ". bardak"); busy = false; pour.disabled = false;
   }
   function begin(list, isWarm) {
     warm = isWarm; rounds = list; index = 0; holds = [];
     for (var i = 0; i < cups.length; i++) cups[i].className = "";
-    info.hidden = true; pour.hidden = false; show(rounds[0]); pour.focus({preventScroll: true});
+    info.hidden = true; pour.hidden = false; $("kv-stop").hidden = !isWarm; $("kv-tag").hidden = !isWarm; $("kv-title").hidden = isWarm; $("kv-back").hidden = isWarm; show(rounds[0]); pour.focus({preventScroll: true});
   }
   function frame() {
     if (pressed === null) return;
@@ -69,11 +70,11 @@
   }
   function press(time) {
     if (busy || pressed !== null || pour.hidden) return;
-    pressed = time; $("kv-stream").removeAttribute("hidden"); pour.classList.add("is-down"); raf = requestAnimationFrame(frame);
+    pressed = time; pour.textContent = "Çizgide bırak!"; if (warm && index === 0) tell("Çizgiye gelince bırak!"); $("kv-stream").removeAttribute("hidden"); pour.classList.add("is-down"); raf = requestAnimationFrame(frame);
   }
   function release(time) {
     if (pressed === null) return;
-    var ms = Math.max(0, time - pressed); pressed = null; busy = true; cancelAnimationFrame(raf);
+    var ms = Math.max(0, time - pressed); pressed = null; busy = true; pour.textContent = "Basılı tut"; cancelAnimationFrame(raf);
     $("kv-stream").setAttribute("hidden", ""); pour.classList.remove("is-down");
     paint(levelAt(ms)); judge(Math.round(ms * 10) / 10);
   }
@@ -83,12 +84,24 @@
     if (navigator.vibrate) { try { navigator.vibrate(hit ? 30 : [40, 50, 40]); } catch (e) {} }
     var why = off < 25 ? "Kıl payı! " : "";
     tell(hit ? "Tam kıvamında!" : why + (ms < step.low ? "Az kaldı." : levelAt(ms) >= 1 ? "Taştı." : "Fazla kaçtı."), hit ? "hit" : "miss");
-    if (warm) { setTimeout(function () { pour.hidden = true; info.hidden = false; }, 1100); return; }
+    if (warm) {                                   // denemede kaçıran aynı bardağı yeniden dener
+      if (hit) { cups[index].className = "is-hit"; index += 1; }
+      var run = practiceRun;
+      setTimeout(function () { if (run !== practiceRun) return; if (index < rounds.length) show(rounds[index]); else leave(true); }, hit ? 900 : 1200);
+      return;
+    }
     holds.push(ms); cups[index].className = hit ? "is-hit" : "is-miss"; index += 1;
     if (hit && index < rounds.length) { setTimeout(function () { show(rounds[index]); }, reduce ? 700 : 900); return; }
     pour.disabled = true;
     if (trial) setTimeout(function () { end({won: hit, cups: hit ? index : index - 1}); }, 900);
     else send(hit, 0);
+  }
+  function leave(done) {                            // denemeden çıkış: hak yerinde duruyor
+    practiceRun += 1; pressed = null; cancelAnimationFrame(raf); $("kv-stream").setAttribute("hidden", ""); pour.classList.remove("is-down");
+    warm = false; busy = false; pour.hidden = true; $("kv-stop").hidden = true; $("kv-tag").hidden = true; $("kv-title").hidden = false; $("kv-back").hidden = false; info.hidden = false;
+    stage.classList.remove("is-hit", "is-miss"); step = practice; show(practice); tell("");
+    for (var i = 0; i < cups.length; i++) cups[i].className = "";
+    err.textContent = done ? "Hepsini tutturdun! Hakkın duruyor, sıra ödüllü oyunda." : "Deneme bitti, hakkın duruyor.";
   }
   function send(hit, tries) {
     fetch(finishUrl, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf}, credentials: "same-origin", body: JSON.stringify({holds: holds})})
@@ -126,7 +139,13 @@
   pour.addEventListener("keyup", function (e) { if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); release(stamp(e)); } });
   document.addEventListener("visibilitychange", function () { if (document.hidden && pressed !== null) release(performance.now()); });
 
-  $("kv-practice").addEventListener("click", function () { begin([practice], true); });
+  $("kv-practice").addEventListener("click", function () {
+    var b = this; b.disabled = true;
+    fetch(practiceUrl, {credentials: "same-origin", cache: "no-store"}).then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (d) { b.disabled = false; err.textContent = ""; practiceRun += 1; begin(d.rounds, true); })
+      .catch(function () { b.disabled = false; err.textContent = "Bağlantı kurulamadı, tekrar dene."; });
+  });
+  $("kv-stop").addEventListener("click", function () { leave(false); });
   $("kv-start").addEventListener("click", function () {
     var b = this; b.disabled = true;
     fetch(startUrl, {method: trial ? "GET" : "POST", headers: {"X-CSRF-Token": csrf, Accept: "application/json"}, credentials: "same-origin", cache: "no-store"})

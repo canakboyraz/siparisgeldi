@@ -325,6 +325,24 @@ def _game_customer(program):
     return _customer_from_key(program, request.args.get("a")) or _cookie_customer(program)
 
 
+@loyalty_public_bp.context_processor
+def _game_context():
+    import loyalty_game
+    return {"game_open": loyalty_game.is_open}
+
+
+@loyalty_public_bp.get("/k/<token>/oyun/deneme")
+def game_practice(token):
+    """Deneme bardakları: hak, damga ve sayaç etkilenmez."""
+    import loyalty_game
+    program = _active_program(token)
+    if not (program.is_active and loyalty_game.settings(program).enabled):
+        abort(404)
+    response = jsonify({"rounds": loyalty_game.practice_rounds(loyalty_game.settings(program).difficulty)})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @loyalty_public_bp.route("/k/<token>/oyun")
 def game(token):
     import loyalty_game
@@ -341,6 +359,7 @@ def game(token):
     response = make_response(render_template(
         "loyalty/game.html", program=program, trial=False, state=state, game=loyalty_game.settings(program),
         cups=loyalty_game.CUPS, card_url=_card_url(program, customer), practice=loyalty_game.practice_plan(),
+        practice_url=url_for("loyalty_public.game_practice", token=token),
         start_url=url_for("loyalty_public.game_start", token=token, a=key),
         finish_url=url_for("loyalty_public.game_finish", token=token, a=key)))
     response.headers["Cache-Control"] = "no-store"
@@ -473,13 +492,15 @@ def game_trial():
     program = loyalty.get_program(current_user) or abort(404)
     level = request.args.get("zorluk", loyalty_game.settings(program).difficulty, type=int)
     level = level if level in loyalty_game.LEVELS else 2
-    if request.args.get("yeni") == "1":
-        response = jsonify({"rounds": loyalty_game.plan(secrets.token_hex(8), level)})
+    if request.args.get("yeni") or request.args.get("ogren"):
+        rounds = loyalty_game.practice_rounds(level) if request.args.get("ogren") else loyalty_game.plan(secrets.token_hex(8), level)
+        response = jsonify({"rounds": rounds})
         response.headers["Cache-Control"] = "no-store"
         return response
     return render_template("loyalty/game.html", program=program, trial=True, state="ready", level=level,
                            levels=loyalty_game.LEVELS, game=loyalty_game.settings(program), cups=loyalty_game.CUPS,
                            card_url=url_for("loyalty.setup") + "#oyun", practice=loyalty_game.practice_plan(),
+                           practice_url=url_for("loyalty.game_trial", zorluk=level, ogren=1),
                            start_url=url_for("loyalty.game_trial", zorluk=level, yeni=1), finish_url="")
 
 
