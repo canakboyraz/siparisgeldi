@@ -2541,3 +2541,48 @@ body.is-kiosk .ticket-no{font-size:1.45rem}
   .dp-diff{min-height:1.2em}
   .dp-bar{bottom:calc(70px + env(safe-area-inset-bottom))}
 }
+
+/* Damga kartı oyunu: Tam Kıvamında */
+.lc-game-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 1rem;max-width:520px;margin-top:.8rem}
+.lc-check{display:flex;align-items:center;gap:.6rem;min-height:44px;font-weight:600;cursor:pointer}
+.lc-check input{width:20px;height:20px;flex:none}
+.lc-game-link{display:flex;align-items:center;gap:14px;color:#fff;background:#3B2418;border-color:#3B2418;text-decoration:none}
+.lc-game-link[hidden]{display:none}
+.lc-game-link b{display:block;font-size:1.05rem}.lc-game-link span span{font-size:.9rem;color:#EBD9C8}
+.lc-game-link:active{transform:scale(.985)}
+.lc-game-cup{flex:none;width:34px;height:42px;border:2.5px solid #EBD9C8;border-top:0;border-radius:3px 3px 9px 9px;background:linear-gradient(to top,#C98B4E 68%,transparent 68%)}
+.kv{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:24px;background:#2B1A11;color:#F8EDE1}
+.kv-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.kv h1{margin:0;font-size:1.35rem;color:#fff}
+.kv-cups{display:flex;gap:7px;list-style:none;margin:0;padding:0}
+.kv-cups li{width:16px;height:20px;border:2px solid #9C8371;border-top:0;border-radius:2px 2px 6px 6px}
+.kv-cups .is-hit{border-color:#E3A55F;background:#E3A55F}
+.kv-cups .is-miss{border-color:#F0826A;background:linear-gradient(135deg,transparent 44%,#F0826A 44% 56%,transparent 56%)}
+.kv-stage{position:relative}
+.kv-stage svg{display:block;width:100%;max-height:44vh;overflow:visible}
+.kv-glass{fill:#3E281C}
+.kv-rim{fill:none;stroke:#F3E3D3;stroke-width:5;stroke-linejoin:round}
+.kv-coffee{fill:#A9652F}.kv-crema{fill:#E3B073}.kv-stream{fill:#A9652F}
+.kv-stream[hidden]{display:none}
+.kv-band{fill:#FFF6E5;opacity:.62}
+.kv-tick{stroke:#FFD166;stroke-width:5;stroke-linecap:round}
+.kv-stage.is-hit .kv-rim{stroke:#FFD166}.kv-stage.is-miss .kv-rim{stroke:#F0826A}
+.kv-stage.is-hit svg{animation:kv-pop .35s ease-out}
+.kv-say{position:absolute;left:0;right:0;bottom:13%;margin:0;text-align:center;font-weight:700;font-size:1.1rem;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.65)}
+.kv-pour{min-height:84px;border:0;border-radius:20px;background:#FFD166;color:#2B1A11;font:inherit;font-size:1.15rem;font-weight:750;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.kv-pour[hidden],.kv-info[hidden]{display:none}
+.kv-pour.is-down{background:#F2B93B;transform:scale(.985)}
+.kv-pour:disabled{opacity:.55}
+.kv-info p{margin:0 0 .7rem;line-height:1.45}.kv-info b{color:#fff}
+.kv-info ul{margin:0 0 1rem;padding-left:1.1rem;color:#E6D3C2;line-height:1.55}
+.kv-info .btn-primary{background:#FFD166;color:#2B1A11;border-color:#FFD166}
+.kv-info .btn-ghost{margin-top:.55rem;background:transparent;color:#F8EDE1;border-color:#7A6151}
+.kv-small{margin:.8rem 0 0!important;font-size:.88rem;color:#D8C2B0;text-align:center}
+.kv-back{align-self:center;padding:10px 14px;color:#E6D3C2;font-size:.92rem}
+.kv.is-won{background:#4A2A12;box-shadow:0 0 0 3px #FFD166}
+.kv-levels{display:flex;gap:4px;padding:4px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.kv-levels a{flex:1;display:grid;place-items:center;min-height:42px;border-radius:999px;color:var(--ink);font-weight:600;text-decoration:none}
+.kv-levels a[aria-current]{background:#2B1A11;color:#fff}
+@keyframes kv-pop{40%{transform:scale(1.025)}}
+@media (prefers-reduced-motion:reduce){.kv-stage.is-hit svg{animation:none}}
+.kv-back[hidden]{display:none}
