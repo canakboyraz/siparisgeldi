@@ -1,0 +1,14 @@
+{% extends "dashboard/_layout.html" %}
+{% block title %}Listeyi düzenle · Açılış / Kapanış · SiparişGeldi{% endblock %}
+{% block panel %}
+<div class="page-head"><div><h1>Listeyi düzenle</h1><p class="muted page-sub">Her satıra bir iş yaz. Bölüm başlığı için satırın başına # koy.</p></div>
+  <a class="btn btn-ghost" href="{{ url_for('shift.index') }}">← Açılış / Kapanış</a></div>
+<form method="post">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+  <div class="sv-today">{% for k, title in shifts.items() %}
+    <div class="card"><label class="card-title" for="l-{{ k }}">{{ title }}</label>
+      <textarea class="sv-text" id="l-{{ k }}" name="{{ k }}" rows="26" maxlength="14000">{{ texts[k] }}</textarea></div>{% endfor %}</div>
+  <p class="hint">Kasa sayımı ve imza her iki listede kendiliğinden vardır, yazmana gerek yok.</p>
+  <button class="btn btn-primary" type="submit">Kaydet</button>
+</form>
+{% endblock %}

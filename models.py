@@ -823,6 +823,51 @@ class MenuItem(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class ShiftTask(db.Model):
+    """Açılış / kapanış listesindeki bir iş (yabancı anahtar yok)."""
+    __tablename__ = "shift_tasks"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False, index=True)
+    shift = db.Column(db.String(6), nullable=False)            # open | close
+    section = db.Column(db.String(60), nullable=False, default="")
+    name = db.Column(db.String(160), nullable=False)
+    sort = db.Column(db.Integer, nullable=False, default=0)
+
+
+class ShiftDay(db.Model):
+    """Bir iş gününün açılışı ya da kapanışı: imza, not ve kasa sayımı."""
+    __tablename__ = "shift_days"
+    __table_args__ = (db.UniqueConstraint("user_id", "day", "shift", name="uq_shift_day"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False, index=True)
+    day = db.Column(db.Date, nullable=False, index=True)
+    shift = db.Column(db.String(6), nullable=False)
+    task_count = db.Column(db.Integer, nullable=False, default=0)   # o günkü madde sayısı
+    cash = db.Column(db.Text)                                       # JSON: {"200": 3, …} adet
+    cash_total = db.Column(db.Integer)                              # TL; boş = sayılmadı
+    cash_by = db.Column(db.String(60))
+    note = db.Column(db.String(500))
+    signed_by = db.Column(db.String(60))
+    signed_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
+class ShiftCheck(db.Model):
+    """Atılan bir tik. İşin adı o anki haliyle saklanır (liste değişse de geçmiş bozulmaz)."""
+    __tablename__ = "shift_checks"
+    __table_args__ = (db.UniqueConstraint("day_id", "task_id", name="uq_shift_check"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    day_id = db.Column(db.Integer, nullable=False, index=True)
+    task_id = db.Column(db.Integer, nullable=False)
+    section = db.Column(db.String(60), nullable=False, default="")
+    name = db.Column(db.String(160), nullable=False)
+    done_by = db.Column(db.String(60), nullable=False)
+    done_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class MenuPricePlan(db.Model):
     """QR menüde ileri tarihli fiyat değişikliği (yabancı anahtar yok)."""
     __tablename__ = "menu_price_plans"

@@ -1,6 +1,7 @@
 {% extends "stock/_shell.html" %}
 {% block title %}Sayım · {{ owner.name }}{% endblock %}
 {% block content %}
+{% if shift_on %}{% set tab = 'sayim' %}{% include "shift/_tabs.html" %}{% endif %}
 {% set total = groups|map(attribute=1)|map('length')|sum %}
 <form method="post" id="sc-form" novalidate data-key="sayim:{{ setting.token }}">
   <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">

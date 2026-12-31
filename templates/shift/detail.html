@@ -1,0 +1,24 @@
+{% extends "dashboard/_layout.html" %}
+{% block title %}{{ day_text }} · Açılış / Kapanış · SiparişGeldi{% endblock %}
+{% block panel %}
+<div class="page-head"><div><h1>{{ day_text }}</h1><p class="muted page-sub">Açılış ve kapanış kaydı</p></div>
+  <a class="btn btn-ghost" href="{{ url_for('shift.index') }}">← Tüm günler</a></div>
+<div class="sv-today">
+{% for title, row, listed, cash in parts %}
+<div class="card">
+  <div class="card-title">{{ title }}</div>
+  <p class="muted">{% if row and row.signed_at %}{{ row.signed_by }} saat {{ (row.signed_at|yerel).strftime('%H:%M') }} itibarıyla tamamladı{% elif row %}Tamamlandı olarak işaretlenmedi{% else %}Kayıt yok{% endif %}</p>
+  {% if row %}
+  {% if row.note %}<p class="st-note">“{{ row.note }}”</p>{% endif %}
+  <h3 class="st-h">Kasa: {{ tl(row.cash_total) }}</h3>
+  {% if cash %}<ul class="st-list">{% for n in notes if cash.get(n|string) %}<li><span>{{ n }} TL × {{ cash[n|string] }}</span><b>{{ tl(n * cash[n|string]) }}</b></li>{% endfor %}</ul>
+  <p class="hint">Sayan: {{ row.cash_by }}{% if loop.first and prev %}. Önceki kapanış ({{ prev.day.strftime('%d.%m') }}): {{ tl(prev.cash_total) }}{% endif %}</p>{% endif %}
+  <h3 class="st-h">Yapılacaklar</h3>
+  <ul class="st-list">{% for section, name, c in listed %}<li><span>{{ name }}<small>{{ section }}</small></span>{% if c %}<b class="sv-ok">✓ {{ c.done_by }}, {{ (c.done_at|yerel).strftime('%H:%M') }}</b>{% else %}<span class="badge red">Yapılmadı</span>{% endif %}</li>{% endfor %}</ul>
+  {% endif %}
+</div>
+{% endfor %}
+</div>
+<form method="post" action="{{ url_for('shift.delete_day', gun=day.isoformat()) }}" onsubmit="return window.confirm('Bu günün açılış ve kapanış kaydı silinsin mi?');">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="btn btn-ghost btn-sm" type="submit">Bu günün kaydını sil</button></form>
+{% endblock %}

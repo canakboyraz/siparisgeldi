@@ -1,0 +1,130 @@
+{% extends "stock/_shell.html" %}
+{% block title %}{{ title }} · {{ owner.name }}{% endblock %}
+{% block sc_sub %}{{ day_text }}{% endblock %}
+{% block content %}
+{% set tab = kind %}{% include "shift/_tabs.html" %}
+{% set total = groups|map(attribute=1)|map('length')|sum %}
+{% if not total %}
+<section class="sc-card"><h2>{{ title }} listesi boş</h2><p class="sc-muted">Yönetici SiparişGeldi panelinde Açılış / Kapanış → Listeyi düzenle bölümünden işleri eklemeli.</p></section>
+{% endif %}
+<div id="sv" data-url="{{ url_for('shift_public.save', token=setting.token, slug='acilis' if kind == 'open' else 'kapanis', action='X') }}" data-day="{{ day.isoformat() }}" data-csrf="{{ csrf_token() }}">
+  <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+  <section class="sc-card sc-field" id="sv-who-box">
+    <label for="sv-who">Adın</label>
+    <input id="sv-who" type="text" list="sv-names" autocomplete="name" maxlength="60" placeholder="ör. Ayşe" value="{{ request.cookies.get('sg_sayim_ad', '') }}">
+    <datalist id="sv-names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+    <small class="sc-err" id="sv-who-err" hidden>Tik atmadan önce adını yaz.</small>
+  </section>
+
+  {% for section, rows in groups %}
+  <section class="sc-cat">
+    {% if section %}<h2>{{ section }}</h2>{% endif %}
+    {% for t in rows %}{% set c = checks.get(t.id) %}
+    <label class="sv-task"><input type="checkbox" value="{{ t.id }}" {{ 'checked' if c }}>
+      <span><b>{{ t.name }}</b><small>{% if c %}{{ c.done_by }}, {{ (c.done_at|yerel).strftime('%H:%M') }}{% endif %}</small></span></label>
+    {% endfor %}
+  </section>
+  {% endfor %}
+
+  <section class="sc-card sv-cash">
+    <h2>Kasa sayımı</h2>
+    <p class="sc-muted">Her banknottan kaç adet olduğunu yaz, toplam kendiliğinden hesaplanır.</p>
+    {% for n in notes %}
+    <div class="sv-note">
+      <label for="n{{ n }}">{{ n }} TL</label>
+      <div class="sc-step">
+        <button type="button" class="sc-btn" data-step="-1" aria-label="{{ n }} TL azalt">−</button>
+        <input id="n{{ n }}" type="text" inputmode="numeric" maxlength="4" autocomplete="off" data-note="{{ n }}" value="{{ cash.get(n|string, '') }}" placeholder="0" aria-label="{{ n }} TL adedi">
+        <button type="button" class="sc-btn" data-step="1" aria-label="{{ n }} TL artır">+</button>
+      </div>
+      <output data-sum="{{ n }}">0 TL</output>
+    </div>
+    {% endfor %}
+    <div class="sv-total"><span>Toplam</span><b id="sv-total" aria-live="polite">0 TL</b></div>
+  </section>
+
+  <section class="sc-card">
+    <label for="sv-memo" class="sc-label">Not (isteğe bağlı)</label>
+    <textarea id="sv-memo" maxlength="500" rows="2" placeholder="ör. Kasada 50 TL eksik, süt azaldı">{{ row.note or '' if row else '' }}</textarea>
+    <p class="sv-signed" id="sv-signed" {{ 'hidden' if not (row and row.signed_at) }}>{% if row and row.signed_at %}{{ row.signed_by }} saat {{ (row.signed_at|yerel).strftime('%H:%M') }} itibarıyla tamamladı{% endif %}</p>
+  </section>
+
+  <div class="sc-bar">
+    <div class="sc-progress"><span id="sv-done">0</span>/{{ total }} yapıldı<i><b id="sv-pbar"></b></i></div>
+    <button class="btn btn-primary btn-lg" type="button" id="sv-sign">{{ title }}ı tamamla</button>
+  </div>
+  <p class="sv-toast" id="sv-toast" role="alert" hidden></p>
+</div>
+<script>
+(function () {
+  var root = document.getElementById("sv"), who = document.getElementById("sv-who"), total = {{ total }};
+  var boxes = [].slice.call(root.querySelectorAll(".sv-task input")), notes = [].slice.call(root.querySelectorAll("[data-note]"));
+  var toastTimer, cashTimer, queue = Promise.resolve();
+  function $(id) { return document.getElementById(id); }
+  function tl(n) { return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " TL"; }
+  function toast(t) { var e = $("sv-toast"); e.textContent = t; e.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { e.hidden = true; }, 5000); }
+  // İstekler sırayla gider; hızlı dokunuşlarda son durum kazanır
+  function send(action, body) {
+    body.day = root.getAttribute("data-day"); body.who = who.value.trim();
+    var job = queue.then(function () {
+      return fetch(root.getAttribute("data-url").replace(/X$/, action), { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-CSRF-Token": root.getAttribute("data-csrf") }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return { message: "Kaydedilemedi; sayfayı yenile." }; }); }, function () { return { message: "İnternet yok, kaydedilemedi. Tekrar dene." }; })
+        .then(function (d) { if (d.ok) return d; toast(d.message || "Kaydedilemedi."); if (d.reload) setTimeout(function () { location.reload(); }, 1500); throw d; });
+    });
+    queue = job.catch(function () {});
+    return job;
+  }
+  function named() {
+    var ok = who.value.trim().length >= 2; $("sv-who-err").hidden = ok; $("sv-who-box").classList.toggle("has-error", !ok);
+    if (!ok) { $("sv-who-box").scrollIntoView({ block: "center", behavior: "smooth" }); who.focus({ preventScroll: true }); }
+    return ok;
+  }
+  function progress() {
+    var n = boxes.filter(function (b) { return b.checked; }).length;
+    $("sv-done").textContent = n; $("sv-pbar").style.width = (total ? n / total * 100 : 0) + "%";
+  }
+  function qty(i) { return parseInt(i.value, 10) || 0; }
+  function cash() {
+    var sum = 0;
+    notes.forEach(function (i) { var v = qty(i) * +i.getAttribute("data-note"); sum += v; root.querySelector('[data-sum="' + i.getAttribute("data-note") + '"]').textContent = tl(v); });
+    $("sv-total").textContent = tl(sum);
+  }
+  function saveCash() {
+    clearTimeout(cashTimer); cashTimer = null;
+    var c = {}; notes.forEach(function (i) { c[i.getAttribute("data-note")] = i.value; });
+    return send("kasa", { counts: c });
+  }
+  function cashChanged() { cash(); clearTimeout(cashTimer); if (!named()) return; cashTimer = setTimeout(function () { saveCash().catch(function () {}); }, 700); }
+  who.addEventListener("input", function () { if (who.value.trim().length >= 2) { $("sv-who-err").hidden = true; $("sv-who-box").classList.remove("has-error"); } });
+  boxes.forEach(function (b) { b.addEventListener("change", function () {
+    var small = b.parentNode.querySelector("small"), old = small.textContent, on = b.checked;
+    if (!named()) { b.checked = !on; return; }
+    small.textContent = on ? who.value.trim() + ", " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+    progress(); if (navigator.vibrate) { try { navigator.vibrate(8); } catch (x) {} }
+    send("tik", { task: +b.value, done: on }).catch(function () { b.checked = !on; small.textContent = old; progress(); });
+  }); });
+  notes.forEach(function (i, k) {
+    i.addEventListener("input", function () { i.value = i.value.replace(/\D/g, ""); cashChanged(); });
+    i.addEventListener("focus", function () { i.select(); });
+    i.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); (notes[k + 1] || i).focus(); if (!notes[k + 1]) i.blur(); } });
+  });
+  root.querySelector(".sv-cash").addEventListener("click", function (e) {
+    var b = e.target.closest(".sc-btn"); if (!b) return;
+    var i = b.parentNode.querySelector("input"); i.value = Math.min(9999, Math.max(0, qty(i) + (+b.getAttribute("data-step")))); cashChanged();
+  });
+  $("sv-sign").addEventListener("click", function () {
+    if (!named()) return;
+    var left = boxes.filter(function (b) { return !b.checked; }).length, noCash = notes.every(function (i) { return i.value === ""; }), w = [];
+    if (left) w.push(left + " iş işaretlenmedi.");
+    if (noCash) w.push("Kasa sayılmadı.");
+    if (w.length && !window.confirm(w.join("\n") + "\nYine de tamamlansın mı?")) return;
+    var btn = this; btn.disabled = true;
+    (cashTimer ? saveCash() : Promise.resolve()).then(function () { return send("tamamla", { note: $("sv-memo").value }); }).then(function (d) {
+      var s = $("sv-signed"); s.textContent = d.by + " saat " + d.at + " itibarıyla tamamladı"; s.hidden = false; s.scrollIntoView({ block: "center", behavior: "smooth" });
+    }).catch(function () {}).then(function () { btn.disabled = false; });
+  });
+  progress(); cash();
+})();
+</script>
+{% endblock %}

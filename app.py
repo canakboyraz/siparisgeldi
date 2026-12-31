@@ -342,6 +342,9 @@ def create_app(config_class=Config, start_scheduler=None):
     from routes.stock import stock_bp, stock_public_bp
     app.register_blueprint(stock_public_bp)
     app.register_blueprint(stock_bp, url_prefix="/panel/sayim")
+    from routes.shift import shift_bp, shift_public_bp
+    app.register_blueprint(shift_public_bp)
+    app.register_blueprint(shift_bp, url_prefix="/panel/acilis-kapanis")
     from routes.menu import menu_bp, menu_public_bp
     app.register_blueprint(menu_public_bp)
     app.register_blueprint(menu_bp, url_prefix="/panel/menu")
@@ -412,7 +415,7 @@ def create_app(config_class=Config, start_scheduler=None):
         if request.is_secure:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         # Panel sayfaları kişiye özel ve canlı: tarayıcı (özellikle mobil) eski kopyayı göstermesin.
-        if request.blueprint in ("dashboard", "adisyo", "loyalty", "loyalty_public", "stock", "stock_public",
+        if request.blueprint in ("dashboard", "adisyo", "loyalty", "loyalty_public", "stock", "stock_public", "shift", "shift_public",
                                  "menu", "menu_public", "prices") \
                 and response.mimetype == "text/html":
             response.headers["Cache-Control"] = "no-store"
@@ -428,12 +431,12 @@ def create_app(config_class=Config, start_scheduler=None):
         dashboard_latest_order_id = None  # bilinmiyorsa sipariş uyarısı geçmişi göstermez
         loyalty_active = False
         menu_active = False
-        if current_user.is_authenticated and request.blueprint in ("dashboard", "adisyo", "loyalty", "stock", "menu", "prices"):
+        if current_user.is_authenticated and request.blueprint in ("dashboard", "adisyo", "loyalty", "stock", "shift", "menu", "prices"):
             from models import LoyaltyProgram, MenuTable
             loyalty_active = db.session.query(LoyaltyProgram.id).filter_by(
                 user_id=current_user.id, is_active=True).first() is not None
             menu_active = db.session.query(MenuTable.id).filter_by(user_id=current_user.id).first() is not None
-        if current_user.is_authenticated and request.blueprint in ("dashboard", "adisyo", "loyalty", "stock", "menu", "branches", "admin", "prices"):
+        if current_user.is_authenticated and request.blueprint in ("dashboard", "adisyo", "loyalty", "stock", "shift", "menu", "branches", "admin", "prices"):
             from sqlalchemy import func
             from models import Order
             dashboard_latest_order_id = (
