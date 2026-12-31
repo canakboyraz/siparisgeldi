@@ -100,11 +100,30 @@ class LoyaltyGameTest(_Base):
         rounds = self._post(program, "basla").get_json()["rounds"]
         self._age()
         holds = self._holds(rounds)
-        holds[2] = rounds[2]["high"] + 1
+        holds[2:] = [rounds[2]["high"] + 1, rounds[2]["low"] - 1, holds[2], holds[3], holds[4]]      # aynı bardak iki kez kaçtı
         self.assertEqual(self._post(program, "bitir", {"holds": holds}).get_json(), {"won": False, "cups": 2, "stamps": 0})
         db.session.refresh(customer)
         self.assertEqual(customer.stamps, 2)
         self.assertEqual(loyalty_game.state(program, customer), "played")
+
+    def test_one_life_saves_one_miss(self):
+        program, customer = self._ready()
+        page = self.phone.get(f"/k/{program.token}/oyun").get_data(as_text=True)
+        self.assertIn("1 canın var", page)
+        rounds = self._post(program, "basla").get_json()["rounds"]
+        self._age()
+        holds = self._holds(rounds)
+        holds.insert(3, rounds[3]["low"] - 40)                    # 4. bardağı kaçırdı, aynısını yeniden doldurdu
+        self.assertEqual(self._post(program, "bitir", {"holds": holds}).get_json(), {"won": True, "cups": 5, "stamps": 4})
+
+    def test_life_is_spent_once(self):
+        rounds = loyalty_game.plan("abc", 2)
+        good, miss = self._holds(rounds), rounds[0]["high"] + 50
+        self.assertEqual(loyalty_game.score("abc", 2, [miss] + good), 5)
+        self.assertEqual(loyalty_game.score("abc", 2, [miss, miss] + good), 0)
+        self.assertEqual(loyalty_game.score("abc", 2, [miss] + good[:1] + [good[1] + 500] + good[1:]), 1)
+        self.assertEqual(loyalty_game.score("abc", 2, [-1] + good), 0)
+        self.assertEqual(loyalty_game.judge("abc", 2, [miss] + good)[1], [miss] + good)      # kaçan basış da süreye sayılır
 
     def test_cheats_are_rejected(self):
         rounds = loyalty_game.plan("abc", 2)

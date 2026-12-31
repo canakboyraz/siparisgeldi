@@ -358,7 +358,7 @@ def game(token):
     key = card_key(program, customer)
     response = make_response(render_template(
         "loyalty/game.html", program=program, trial=False, state=state, game=loyalty_game.settings(program),
-        cups=loyalty_game.CUPS, card_url=_card_url(program, customer), practice=loyalty_game.practice_plan(),
+        cups=loyalty_game.CUPS, lives=loyalty_game.LIVES, card_url=_card_url(program, customer), practice=loyalty_game.practice_plan(),
         practice_url=url_for("loyalty_public.game_practice", token=token),
         start_url=url_for("loyalty_public.game_start", token=token, a=key),
         finish_url=url_for("loyalty_public.game_finish", token=token, a=key)))
@@ -549,7 +549,7 @@ def game_trial():
         response.headers["Cache-Control"] = "no-store"
         return response
     return render_template("loyalty/game.html", program=program, trial=True, state="ready", level=level,
-                           levels=loyalty_game.LEVELS, game=loyalty_game.settings(program), cups=loyalty_game.CUPS,
+                           levels=loyalty_game.LEVELS, game=loyalty_game.settings(program), cups=loyalty_game.CUPS, lives=loyalty_game.LIVES,
                            card_url=url_for("loyalty.setup") + "#oyun", practice=loyalty_game.practice_plan(),
                            practice_url=url_for("loyalty.game_trial", zorluk=level, ogren=1),
                            start_url=url_for("loyalty.game_trial", zorluk=level, yeni=1), finish_url="")

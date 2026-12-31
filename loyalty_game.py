@@ -1,8 +1,9 @@
 """Damga kartı oyunu "Tam Kıvamında": bardağı basılı tutarak doldur, tam çizgide bırak.
 
-Şans yoktur: önceden ilan edilen şartı (5 bardağın 5'i) sağlayan herkes kazanır ve damga kartı tamamlanır.
+Şans yoktur: önceden ilan edilen şartı (5 bardağın 5'i, 1 yedek canla) sağlayan herkes kazanır ve damga kartı tamamlanır.
 Kazananı sunucu belirler; telefon yalnız her bardağın kaç milisaniye doldurulduğunu gönderir.
 """
+import math
 import random
 import secrets
 from datetime import datetime, timedelta
@@ -14,6 +15,7 @@ from models import LoyaltyGame, LoyaltyPlay, LoyaltyRequest
 
 TURKEY_TZ = pytz.timezone("Europe/Istanbul")
 CUPS = 5
+LIVES = 1                                          # kaçırılan bardağı yeniden doldurma hakkı (oyun başına)
 PLAY_MINUTES = 5                                   # başlayan oyun bu sürede bitmeli
 FULL_MS = (1900, 1600, 1350, 1150, 950)            # bardağın ağzına kadar dolma süresi
 # Çizginin iki yanındaki hoşgörü (ms). İyi bir oyuncunun el sapması yaklaşık 20-25 ms, ortalama kişinin 35 ms.
@@ -127,17 +129,28 @@ def practice_plan() -> dict:
     return {"full": 2100, "power": 1.2, "line": 0.75, "low": 2100 * 0.75 ** (1 / 1.2) - 70, "high": 2100 * 0.75 ** (1 / 1.2) + 70}
 
 
-def score(seed: str, difficulty: int, holds) -> int:
-    """Art arda tutturulan bardak sayısı."""
-    cups, offsets = 0, []
-    for step, hold in zip(plan(seed, difficulty), holds if isinstance(holds, list) else []):
-        if isinstance(hold, bool) or not isinstance(hold, (int, float)) or not step["low"] <= hold <= step["high"]:
+def judge(seed: str, difficulty: int, holds) -> tuple:
+    """(tutturulan bardak, sayılan basma süreleri). İlk kaçırmada can harcanır ve aynı bardak yeniden doldurulur."""
+    rounds, cups, lives, used, offsets = plan(seed, difficulty), 0, LIVES, [], []
+    for hold in holds if isinstance(holds, list) else []:
+        if cups == CUPS or isinstance(hold, bool) or not isinstance(hold, (int, float)) or not math.isfinite(hold) or hold < 0:
             break
-        cups += 1
-        offsets.append(abs(hold - (step["low"] + step["high"]) / 2))
+        used.append(hold)
+        step = rounds[cups]
+        if step["low"] <= hold <= step["high"]:
+            cups += 1
+            offsets.append(abs(hold - (step["low"] + step["high"]) / 2))
+        elif lives:
+            lives -= 1
+        else:
+            break
     if cups == CUPS and max(offsets) < ROBOT_MS:
-        return 0
-    return cups
+        return 0, used
+    return cups, used
+
+
+def score(seed: str, difficulty: int, holds) -> int:
+    return judge(seed, difficulty, holds)[0]
 
 
 def start(program, customer):
@@ -162,9 +175,9 @@ def finish(program, customer, holds, now=None):
             .order_by(LoyaltyPlay.id.desc()).with_for_update().first())
     if not play or play.result != "open":
         return play
-    cups = score(play.seed, play.difficulty, holds)
+    cups, used = judge(play.seed, play.difficulty, holds)
     elapsed = (now - play.started_at).total_seconds()
-    held = sum(holds[:cups]) / 1000 if cups else 0
+    held = sum(used) / 1000
     if elapsed > PLAY_MINUTES * 60 or elapsed < held:      # süresi geçmiş ya da oynanamayacak kadar hızlı
         cups = 0
     play.cups, play.finished_at = cups, now

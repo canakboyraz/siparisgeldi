@@ -6,6 +6,7 @@
 {% endif %}
 <section class="kv" id="kv" data-state="{{ state }}">
   <div class="kv-top"><h1><span id="kv-title">Tam Kıvamında</span><span class="kv-tag" id="kv-tag" hidden>Deneme</span></h1>
+    <span class="kv-life" id="kv-life" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.4c0 6.2-8.5 11.1-8.5 11.1Z"/></svg><span id="kv-life-n"></span></span>
     <ol class="kv-cups" id="kv-cups" aria-label="Bardaklar">{% for i in range(cups) %}<li></li>{% endfor %}</ol></div>
   <div class="kv-stage" id="kv-stage">
     <svg viewBox="0 0 300 330" aria-hidden="true">
@@ -24,9 +25,9 @@
   <div class="kv-info" id="kv-info">
     {% if state == 'ready' %}
     <p class="kv-prize"><span>Ödül</span><b>{{ program.reward }}</b></p>
-    <ol><li><b>Basılı tut</b>, kahve dolsun.</li><li>Tam <b>çizgide bırak</b>.</li><li>5 bardağın 5'ini de tuttur, <b>damga kartın hemen dolsun</b>.</li></ol>
+    <ol><li><b>Basılı tut</b>, kahve dolsun.</li><li>Tam <b>çizgide bırak</b>.</li><li>5 bardağın 5'ini de tuttur, <b>damga kartın hemen dolsun</b>.</li><li><b>{{ lives }} canın var</b>: bir bardağı kaçırırsan yeniden doldur, devam et.</li></ol>
     <button type="button" class="btn btn-ghost btn-lg btn-block kv-two" id="kv-practice"><b>Önce dene</b><span>Hakkın gitmez, istediğin kadar</span></button>
-    <button type="button" class="btn btn-primary btn-lg btn-block kv-two" id="kv-start"><b>Ödüllü oyunu başlat</b><span>{{ 'Bu bir önizleme, ödül verilmez' if trial else 'Günde 1 hak, kaçırırsan biter' }}</span></button>
+    <button type="button" class="btn btn-primary btn-lg btn-block kv-two" id="kv-start"><b>Ödüllü oyunu başlat</b><span>{{ 'Bu bir önizleme, ödül verilmez' if trial else 'Günde 1 oyun, ' ~ lives ~ ' yedek can' }}</span></button>
     <p class="kv-small" id="kv-err" role="alert"></p>
     {% elif state == 'played' %}<p><b>Bugünkü hakkını kullandın.</b> Yeni hakkın bir sonraki gelişinde, yeni günde açılır.</p>
     {% elif state == 'full' %}<p><b>Bu haftanın {{ game.weekly_limit }} ödülü kazanıldı.</b> Oyun pazartesi yeniden açılır.</p>
@@ -42,13 +43,16 @@
   var $ = function (id) { return document.getElementById(id); };
   var pour = $("kv-pour"), say = $("kv-say"), info = $("kv-info"), cups = $("kv-cups").children, err = $("kv-err"), stage = $("kv-stage");
   var TOP = 28, BOTTOM = 312, H = BOTTOM - TOP, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var rounds = [], index = 0, holds = [], step = null, pressed = null, raf = 0, practiceRun = 0, warm = false, busy = false;
+  var rounds = [], index = 0, holds = [], step = null, pressed = null, raf = 0, practiceRun = 0, warm = false, busy = false, lives = 0;
 
   function y(level) { return BOTTOM - Math.min(1.04, level) * H; }
   function levelAt(ms) { return Math.pow(Math.max(0, ms) / step.full, step.power); }
   function paint(level) { var p = y(level); $("kv-coffee").setAttribute("y", p); $("kv-crema").setAttribute("y", p); }
   function tell(text, kind) { say.textContent = text; say.className = "kv-say" + (kind ? " is-" + kind : ""); }
 
+  function life() {
+    $("kv-life").hidden = warm; $("kv-life-n").textContent = lives ? lives + " can" : "Can bitti"; $("kv-life").classList.toggle("is-out", !lives);
+  }
   function show(next) {
     step = next; paint(0); stage.classList.remove("is-hit", "is-miss");
     var hi = y(levelAt(step.high)), lo = y(levelAt(step.low));
@@ -57,7 +61,7 @@
     tell(warm && index === 0 ? "Basılı tut ↓" : (warm ? "Deneme, " : "") + (index + 1) + ". bardak"); busy = false; pour.disabled = false;
   }
   function begin(list, isWarm) {
-    warm = isWarm; rounds = list; index = 0; holds = [];
+    warm = isWarm; rounds = list; index = 0; holds = []; lives = {{ lives }}; life();
     for (var i = 0; i < cups.length; i++) cups[i].className = "";
     info.hidden = true; pour.hidden = false; $("kv-stop").hidden = !isWarm; $("kv-tag").hidden = !isWarm; $("kv-title").hidden = isWarm; $("kv-back").hidden = isWarm; show(rounds[0]); pour.focus({preventScroll: true});
   }
@@ -90,10 +94,16 @@
       setTimeout(function () { if (run !== practiceRun) return; if (index < rounds.length) show(rounds[index]); else leave(true); }, hit ? 900 : 1200);
       return;
     }
-    holds.push(ms); cups[index].className = hit ? "is-hit" : "is-miss"; index += 1;
+    holds.push(ms);
+    if (!hit && lives) {                          // canı var: aynı bardak yeniden
+      lives -= 1; life(); say.textContent += " Canın kurtardı!";
+      setTimeout(function () { show(rounds[index]); tell((index + 1) + ". bardak, yeniden"); }, 1500);
+      return;
+    }
+    cups[index].className = hit ? "is-hit" : "is-miss"; if (hit) index += 1;
     if (hit && index < rounds.length) { setTimeout(function () { show(rounds[index]); }, reduce ? 700 : 900); return; }
     pour.disabled = true;
-    if (trial) setTimeout(function () { end({won: hit, cups: hit ? index : index - 1}); }, 900);
+    if (trial) setTimeout(function () { end({won: hit, cups: index}); }, 900);
     else send(hit, 0);
   }
   function leave(done) {                            // denemeden çıkış: hak yerinde duruyor
@@ -113,7 +123,7 @@
       });
   }
   function end(d) {
-    pour.hidden = true; info.hidden = false; info.textContent = ""; $("kv-back").hidden = !trial;
+    pour.hidden = true; $("kv-life").hidden = true; info.hidden = false; info.textContent = ""; $("kv-back").hidden = !trial;
     var p = document.createElement("p"), b = document.createElement("b"); p.appendChild(b); info.appendChild(p);
     if (d.won) {
       b.textContent = trial ? "5'te 5! Gerçek oyunda kart dolardı." : "5'te 5! Damga kartın doldu.";
