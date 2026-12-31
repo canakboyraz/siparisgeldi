@@ -405,6 +405,24 @@ def public_payload(groups, image_url, hide_sold_out=False):
     return groups, data, card
 
 
+def public_json(owner, setting, image_url) -> dict:
+    """Web sitesi için sade menü: kategori > ürün > boylar. QR menüde görünmeyen hiçbir şey çıkmaz."""
+    _groups, data, card = public_payload(categories(owner, public=True), image_url,
+                                         hide_sold_out=bool(setting.hide_sold_out))
+    out = []
+    for c in data:
+        items = [{"id": i["id"], "name": i.get("base") or i["name"], "description": i["desc"], "image": i["img"],
+                  "price": float(card[i["id"]]["price"] or 0), "available": card[i["id"]]["available"],
+                  "sizes": [{"label": s["label"], "price": s["price"], "available": s["available"]}
+                            for s in i.get("sizes", [])],
+                  "options": i["opts"], "allergens": [a["name"] for a in i["allergens"]],
+                  "calories": i["kcal"], "info": i["info"]}
+                 for i in c["items"] if not i["hidden"]]
+        if items:
+            out.append({"id": c["id"], "name": c["name"], "items": items})
+    return {"name": setting.title or "", "categories": out}
+
+
 def split_sizes(parent) -> int:
     """Ana ürünün boy bağlantılarını kaldırır; ürünler yeniden ayrı kart olur."""
     kids = MenuItem.query.filter_by(user_id=parent.user_id, variant_of=parent.id).all()
