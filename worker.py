@@ -1172,6 +1172,10 @@ def start_scheduler(app):
     import loyalty_notify
     scheduler.add_job(loyalty_notify.send_reminders, "cron", hour=12, minute=40,
                       args=[app], id="loyalty_reminders", replace_existing=True)
+    # QR menüde ileri tarihli fiyat değişikliği
+    import price_plan
+    scheduler.add_job(price_plan.run_due, "interval", seconds=60,
+                      args=[app], id="menu_price_plans", replace_existing=True, max_instances=1)
     # Cüzdan kartındaki yeni yıl yazısı 10 Ocak'tan sonra kalkar (her gece 00:20)
     import wallet_theme
     scheduler.add_job(wallet_theme.expire, "cron", hour=0, minute=20,

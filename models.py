@@ -823,6 +823,20 @@ class MenuItem(db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 
+class MenuPricePlan(db.Model):
+    """QR menüde ileri tarihli fiyat değişikliği (yabancı anahtar yok)."""
+    __tablename__ = "menu_price_plans"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False, index=True)
+    run_at = db.Column(db.DateTime, nullable=False, index=True)          # UTC
+    changes = db.Column(db.Text, nullable=False)                         # JSON
+    status = db.Column(db.String(10), nullable=False, default="pending") # pending | done | cancelled
+    applied_at = db.Column(db.DateTime)
+    applied_count = db.Column(db.Integer)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+
 class MenuTable(db.Model):
     __tablename__ = "menu_tables"
 

@@ -63,6 +63,18 @@
   </div>
 </div>
 
+{% for plan, changes in plans %}
+<section class="card" id="fiyat-plani">
+  <div class="card-title">Planlanan fiyat değişikliği · {{ (plan.run_at|yerel).strftime('%d.%m.%Y %H:%M') }}</div>
+  <p class="hint" style="margin-top:0">{{ changes|length }} ürünün fiyatı bu saatte kendiliğinden değişecek. Bilgisayarının açık olması gerekmez.</p>
+  <details><summary>Listeyi gör</summary>
+    <ul>{% for name, old, new in changes %}<li>{{ name }}: {{ tl(old) }} → <b>{{ tl(new) }}</b></li>{% endfor %}</ul></details>
+  <form method="post" action="{{ url_for('menu.price_plan_cancel', plan_id=plan.id) }}" style="margin-top:.8rem">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-ghost btn-sm" type="submit">Planı iptal et</button></form>
+</section>
+{% endfor %}
+
 <form method="post" action="{{ url_for('menu.merge_sizes') }}" class="card st-row qi-sizes">
   <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
   <div style="flex:1"><b>Boyları birleştir</b><p class="hint" style="margin:.2rem 0 0">"Latte Küçük" ve "Latte Büyük" gibi aynı kategorideki ürünleri menüde tek ürün yapar; müşteri içinde boyu seçer, aradaki fiyat farkı eklenir. Ürünler silinmez, fiyatları ve Adisyo eşleşmeleri aynen kalır.</p></div>

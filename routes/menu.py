@@ -320,7 +320,9 @@ def items():
     for i in by_id.values():
         if i.variant_of and i.variant_of in by_id:
             kids.setdefault(i.variant_of, []).append(i)
-    return render_template("menu/items.html", setting=setting, groups=groups, tl=menu.tl, by_id=by_id, kids=kids,
+    import price_plan
+    plans = [(p, price_plan.rows(p)) for p in price_plan.pending(current_user)]
+    return render_template("menu/items.html", plans=plans, setting=setting, groups=groups, tl=menu.tl, by_id=by_id, kids=kids,
                            has_adisyo=bool(adisyo and adisyo.adisyo_connection),
                            has_tgo=bool(_tgo_store_id()), phone_display=menu.phone_display,
                            view_url=url_for("menu_public.public_menu", code=setting.token, _external=True))
@@ -378,6 +380,33 @@ def delete_category(cat_id):
     db.session.delete(cat)
     db.session.commit()
     flash(f"{name} ve içindeki {n} ürün silindi.", "success")
+    return _back()
+
+
+@menu_bp.post("/fiyat-plani")
+@login_required
+def price_plan_create():
+    """JSON: {"at": "2027-01-01T00:30" (Türkiye saati), "changes": [{"id", "price", …}]}"""
+    import price_plan
+    import pytz
+    data = request.get_json(silent=True) or {}
+    try:
+        local = datetime.strptime(str(data.get("at")), "%Y-%m-%dT%H:%M")
+        run_at = pytz.timezone("Europe/Istanbul").localize(local).astimezone(pytz.utc).replace(tzinfo=None)
+        plan = price_plan.create(current_user, run_at, data.get("changes"))
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"id": plan.id, "run_at_utc": plan.run_at.isoformat(), "count": len(price_plan.rows(plan))})
+
+
+@menu_bp.post("/fiyat-plani/<int:plan_id>/iptal")
+@login_required
+def price_plan_cancel(plan_id):
+    from models import MenuPricePlan
+    plan = MenuPricePlan.query.filter_by(id=plan_id, user_id=current_user.id, status="pending").first_or_404()
+    plan.status = "cancelled"
+    db.session.commit()
+    flash("Planlanan fiyat değişikliği iptal edildi.", "success")
     return _back()
 
 
