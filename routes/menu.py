@@ -67,6 +67,18 @@ def public_menu(code):
     return response
 
 
+@menu_public_bp.get("/m/<code>/menu.json")
+def public_menu_json(code):
+    """İşletmenin kendi web sitesi için canlı menü: QR'daki ürünler ve güncel fiyatlar (herkese açık, salt okunur)."""
+    _table, setting = _resolve(code)
+    response = jsonify(menu.public_json(
+        _owner(setting), setting,
+        lambda image_id: url_for("menu_public.image", image_id=image_id, _external=True)))
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Cache-Control"] = "public, max-age=30"
+    return response
+
+
 @menu_public_bp.post("/m/<code>/siparis")
 def place_order(code):
     table, _setting = _resolve(code)
