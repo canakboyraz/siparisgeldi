@@ -2637,3 +2637,12 @@ body.is-kiosk .ticket-no{font-size:1.45rem}
 .sc-err[hidden]{display:none}
 .sv-today>.card{margin:0}
 .sv-today+.card{margin-top:0}
+
+/* Oyunda yedek can */
+.kv-life{display:inline-flex;align-items:center;gap:7px;margin-right:auto;font-weight:700;font-size:1.05rem;color:#fff;white-space:nowrap}
+.kv-life[hidden]{display:none}
+.kv-life svg{width:22px;height:22px;fill:#F0826A}
+.kv-life.is-out{color:#CDBBAE}
+.kv-life.is-out svg{fill:none;stroke:#CDBBAE;stroke-width:2}
+.kv-top{min-height:30px}
+.kv-top:has(.kv-life:not([hidden])) .kv-h{position:absolute;opacity:0;pointer-events:none}
