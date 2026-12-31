@@ -5,7 +5,7 @@
 <nav class="kv-levels" aria-label="Zorluk">{% for k, v in levels.items() %}<a href="{{ url_for('loyalty.game_trial', zorluk=k) }}" {% if k == level %}aria-current="true"{% endif %}>{{ v.name }}</a>{% endfor %}</nav>
 {% endif %}
 <section class="kv" id="kv" data-state="{{ state }}">
-  <div class="kv-top"><h1><span id="kv-title">Tam Kıvamında</span><span class="kv-tag" id="kv-tag" hidden>Deneme</span></h1>
+  <div class="kv-top"><h1 class="kv-h"><span id="kv-title">Tam Kıvamında</span><span class="kv-tag" id="kv-tag" hidden>Deneme</span></h1>
     <span class="kv-life" id="kv-life" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5S3.5 15.6 3.5 9.4A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8.5 2.4c0 6.2-8.5 11.1-8.5 11.1Z"/></svg><span id="kv-life-n"></span></span>
     <ol class="kv-cups" id="kv-cups" aria-label="Bardaklar">{% for i in range(cups) %}<li></li>{% endfor %}</ol></div>
   <div class="kv-stage" id="kv-stage">
@@ -63,7 +63,7 @@
   function begin(list, isWarm) {
     warm = isWarm; rounds = list; index = 0; holds = []; lives = {{ lives }}; life();
     for (var i = 0; i < cups.length; i++) cups[i].className = "";
-    info.hidden = true; pour.hidden = false; $("kv-stop").hidden = !isWarm; $("kv-tag").hidden = !isWarm; $("kv-title").hidden = isWarm; $("kv-back").hidden = isWarm; show(rounds[0]); pour.focus({preventScroll: true});
+    info.hidden = true; pour.hidden = false; $("kv-stop").hidden = !isWarm; $("kv-tag").hidden = !isWarm; $("kv-title").hidden = true; $("kv-back").hidden = isWarm; show(rounds[0]); pour.focus({preventScroll: true});
   }
   function frame() {
     if (pressed === null) return;
@@ -123,7 +123,7 @@
       });
   }
   function end(d) {
-    pour.hidden = true; $("kv-life").hidden = true; info.hidden = false; info.textContent = ""; $("kv-back").hidden = !trial;
+    pour.hidden = true; $("kv-life").hidden = true; $("kv-title").hidden = false; info.hidden = false; info.textContent = ""; $("kv-back").hidden = !trial;
     var p = document.createElement("p"), b = document.createElement("b"); p.appendChild(b); info.appendChild(p);
     if (d.won) {
       b.textContent = trial ? "5'te 5! Gerçek oyunda kart dolardı." : "5'te 5! Damga kartın doldu.";
