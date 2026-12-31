@@ -1,0 +1,5 @@
+<nav class="sv-tabs" aria-label="Günlük işler">
+  <a href="{{ url_for('shift_public.page', token=setting.token, slug='acilis') }}" {{ 'aria-current=page' if tab == 'open' }}>Açılış</a>
+  <a href="{{ url_for('shift_public.page', token=setting.token, slug='kapanis') }}" {{ 'aria-current=page' if tab == 'close' }}>Kapanış</a>
+  <a href="{{ url_for('stock_public.count_form', token=setting.token) }}" {{ 'aria-current=page' if tab == 'sayim' }}>Stok sayımı</a>
+</nav>

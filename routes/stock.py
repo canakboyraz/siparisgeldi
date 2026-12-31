@@ -54,7 +54,8 @@ def _count_page(setting, owner, values=None, errors=None, status=200):
     prev = stock.last_counted(owner)
     names = [r[0] for r in db.session.query(StockCount.counted_by).filter_by(user_id=owner.id)
              .group_by(StockCount.counted_by).order_by(db.func.max(StockCount.id).desc()).limit(12)]
-    return render_template("stock/count.html", setting=setting, owner=owner, groups=stock.categories(owner),
+    import shift
+    return render_template("stock/count.html", shift_on=shift.has_tasks(owner), setting=setting, owner=owner, groups=stock.categories(owner),
                            prev=prev, fmt=stock.fmt, values=values, errors=errors or {}, names=names,
                            recv_on=any(k.startswith("r_") and v for k, v in values.items()),
                            today=stock.today_local().isoformat()), status
@@ -107,16 +108,19 @@ def count_form(token):
 def pin_login(token):
     setting = _setting_or_404(token)
     pin = (request.form.get("pin") or "").strip()
+    nxt = "vardiya" if request.form.get("nxt") == "vardiya" else ""
     now, key = time.time(), f"{setting.id}:{request.remote_addr or '-'}"
     recent = [t for t in _pin_failures.get(key, []) if now - t < PIN_WINDOW_SECONDS]
     if len(recent) >= PIN_MAX_FAILURES:
-        return render_template("stock/pin.html", setting=setting, owner=_owner(setting),
+        return render_template("stock/pin.html", setting=setting, owner=_owner(setting), nxt=nxt,
                                error="Çok fazla hatalı deneme. 15 dakika sonra tekrar dene."), 429
     if not setting.pin_hash or not check_password_hash(setting.pin_hash, pin):
         _pin_failures[key] = recent + [now]
-        return render_template("stock/pin.html", setting=setting, owner=_owner(setting), error="PIN yanlış."), 400
+        return render_template("stock/pin.html", setting=setting, owner=_owner(setting), nxt=nxt,
+                               error="PIN yanlış."), 400
     _pin_failures.pop(key, None)
-    response = make_response(redirect(url_for("stock_public.count_form", token=token)))
+    target = "shift_public.page" if nxt else "stock_public.count_form"
+    response = make_response(redirect(url_for(target, token=token)))
     response.set_cookie(f"{stock.COOKIE_PREFIX}{setting.user_id}",
                         _signer().dumps({"u": setting.user_id, "p": setting.pin_hash[-12:]}),
                         max_age=60 * 24 * 3600, httponly=True, samesite="Lax",

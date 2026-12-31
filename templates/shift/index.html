@@ -1,0 +1,42 @@
+{% extends "dashboard/_layout.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Açılış / Kapanış · SiparişGeldi{% endblock %}
+{% macro cell(s) %}{% if s.row %}<span class="badge {{ 'green' if s.done >= s.total else 'amber' }}">{{ s.done }}/{{ s.total }}</span><br><span class="hint">{% if s.row.signed_at %}{{ s.row.signed_by }}, {{ (s.row.signed_at|yerel).strftime('%H:%M') }}{% else %}Tamamlanmadı{% endif %}</span>{% else %}<span class="muted">Yapılmadı</span>{% endif %}{% endmacro %}
+{% block panel %}
+<div class="page-head">
+  <div><h1>Açılış / Kapanış</h1><p class="muted page-sub">Baristalar telefondan tik atar ve kasayı sayar; kim, ne zaman yaptı burada görürsün.</p></div>
+  <div class="lc-head-actions">
+    {% if has_tasks %}<a class="btn btn-primary" href="{{ link }}" target="_blank" rel="noopener">{{ icon('check', 16) }} Listeyi aç</a>{% endif %}
+    <a class="btn {{ 'btn-ghost' if has_tasks else 'btn-primary' }}" href="{{ url_for('shift.edit') }}">{{ icon('settings', 16) }} {{ 'Listeyi düzenle' if has_tasks else 'Listeyi oluştur' }}</a>
+  </div>
+</div>
+{% if not has_tasks %}
+<div class="card"><p>Önce açılışta ve kapanışta yapılacak işleri yaz. Hazır bir kafe listesiyle başlayıp kendine göre değiştirebilirsin.</p></div>
+{% else %}
+<div class="sv-today">
+  {% for k, title in shifts.items() %}{% set s = today[k] %}
+  <div class="card">
+    <div class="card-title">Bugün {{ title|lower }}</div>
+    <p class="sv-big">{{ s.done }}/{{ s.total }}</p>
+    <p class="muted">{% if s.row and s.row.signed_at %}{{ s.row.signed_by }} saat {{ (s.row.signed_at|yerel).strftime('%H:%M') }} itibarıyla tamamladı{% elif s.row %}Devam ediyor{% else %}Henüz başlanmadı{% endif %}</p>
+    <p>Kasa: <b>{{ tl(s.row.cash_total) if s.row else '–' }}</b></p>
+  </div>
+  {% endfor %}
+</div>
+<div class="card">
+  <div class="card-title">{{ icon('calendar') }} Son günler</div>
+  {% if rows %}
+  <div class="table-wrap"><table class="st-table">
+    <thead><tr><th>Gün</th><th>Açılış</th><th>Açılış kasası</th><th>Önceki kapanışa göre</th><th>Kapanış</th><th>Kapanış kasası</th><th></th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td><b>{{ day_text(r.day) }}</b></td><td>{{ cell(r.open) }}</td><td>{{ tl(r.open.row.cash_total) if r.open.row else '–' }}</td>
+      <td>{% if r.diff is none %}–{% elif r.diff == 0 %}<span class="badge green">Aynı</span>{% else %}<span class="badge {{ 'red' if r.diff < 0 else 'amber' }}">{{ '+' if r.diff > 0 else '−' }}{{ tl(r.diff|abs) }}</span>{% endif %}</td>
+      <td>{{ cell(r.close) }}</td><td>{{ tl(r.close.row.cash_total) if r.close.row else '–' }}</td>
+      <td><a class="btn btn-ghost btn-sm" href="{{ url_for('shift.detail', gun=r.day.isoformat()) }}">Detay</a></td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">Henüz kayıt yok. Baristalar listeyi ilk kullandığında burada görünür.</p>{% endif %}
+</div>
+<div class="card"><div class="card-title">Barista bağlantısı</div>
+  <p class="hint" style="margin-top:0">Stok sayımı bağlantısını kullananlar Açılış ve Kapanış'ı üstteki sekmelerde görür. PIN de aynıdır (Sayım sayfasından ayarlanır). Doğrudan açmak için:</p>
+  <div class="lc-link"><code>{{ link }}</code></div></div>
+{% endif %}
+{% endblock %}
